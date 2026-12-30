@@ -1,0 +1,40 @@
+{
+    "name": "GruntControls",
+    "maps": [
+        {
+            "name": "Gameplay",
+            "id": "8bbd878d-3061-4540-9356-969536e1716e",
+            "actions": [
+                {"name": "Move", "type": "Value", "id": "d8fd13ee-26e0-4762-b6c2-7aa83c85b1c2", "expectedControlType": "Vector2", "initialStateCheck": true},
+                {"name": "Look", "type": "PassThrough", "id": "4f62748e-8d9d-485a-b640-963103bcafe6", "expectedControlType": "Vector2", "initialStateCheck": false},
+                {"name": "Jump", "type": "Button", "id": "198003a6-8b57-427b-91a2-821a27da28c3", "expectedControlType": "Button", "initialStateCheck": false},
+                {"name": "Sprint", "type": "Button", "id": "ac390326-53ff-4dd7-8e3b-dbf4d5579693", "expectedControlType": "Button", "initialStateCheck": false},
+                {"name": "Fire", "type": "Button", "id": "1fca34c8-bac0-44fb-b084-a9bd3e782b4f", "expectedControlType": "Button"},
+                {"name": "Reload", "type": "Button", "id": "d0e387ab-4aac-4180-a481-267596d00c44", "expectedControlType": "Button"},
+                {"name": "Aim", "type": "Button", "id": "4cf7acd6-af6d-4e46-bb18-8f402eefc6c9", "expectedControlType": "Button"},
+                {"name": "EquipRifle", "type": "Button", "id": "ac563ade-710a-4569-bf0f-ce4d723c7db5", "expectedControlType": "Button"},
+                {"name": "EquipUtility", "type": "Button", "id": "951d1f12-d795-45e0-b61f-835f71f7ec09", "expectedControlType": "Button"},
+                {"name": "EquipKnife", "type": "Button", "id": "3e116cf4-9173-43f7-81f2-302ab3e8b0b2", "expectedControlType": "Button"},
+                {"name": "ClassMenu", "type": "Button", "id": "0124d9de-9cba-406f-bf38-04734401fad1", "expectedControlType": "Button"}
+            ],
+            "bindings": [
+                {"name": "WASD", "id": "e9ff5f24-b6f9-41d9-bb52-76ecdda052a4", "path": "2DVector", "action": "Move", "isComposite": true},
+                {"name": "up", "id": "303a2586-7665-44f8-8211-668f8a7d1799", "path": "<Keyboard>/w", "action": "Move", "isPartOfComposite": true},
+                {"name": "down", "id": "408917bb-a763-4d66-b43f-0a55fe141ec7", "path": "<Keyboard>/s", "action": "Move", "isPartOfComposite": true},
+                {"name": "left", "id": "9becb8b4-da55-45b7-bba9-1c5b6bd53e45", "path": "<Keyboard>/a", "action": "Move", "isPartOfComposite": true},
+                {"name": "right", "id": "33d58156-f7f0-42e9-bc16-a3077b6146df", "path": "<Keyboard>/d", "action": "Move", "isPartOfComposite": true},
+                {"id": "ed030b09-ce34-4ee5-b1bf-bd19b29ae68c", "path": "<Mouse>/delta", "action": "Look"},
+                {"id": "dec44389-7688-4395-aab2-e60e4fe2c450", "path": "<Keyboard>/space", "action": "Jump"},
+                {"id": "5b7b3f87-b7e1-4bd9-b4a9-cc7e7716911b", "path": "<Keyboard>/leftShift", "action": "Sprint"},
+                {"id": "510689a1-511a-43f6-917b-d2908c8d52fb", "path": "<Mouse>/leftButton", "action": "Fire"},
+                {"id": "744957d9-717c-4a32-a2ba-3c618ce17725", "path": "<Keyboard>/r", "action": "Reload"},
+                {"id": "82abc7cf-568b-467b-b306-951234dbc4b6", "path": "<Mouse>/rightButton", "action": "Aim"},
+                {"id": "3b893652-959f-4dc5-8965-76b9efb6edf7", "path": "<Keyboard>/1", "action": "EquipRifle"},
+                {"id": "2cc9b423-8d93-4f4b-ae50-9e53bd68dd0e", "path": "<Keyboard>/2", "action": "EquipUtility"},
+                {"id": "a0b00d74-9f38-4b52-832f-db77f820e002", "path": "<Keyboard>/3", "action": "EquipKnife"},
+                {"id": "eaf33971-74eb-42c2-8d75-184cd23d642e", "path": "<Keyboard>/tab", "action": "ClassMenu"}
+            ]
+        }
+    ],
+    "controlSchemes": []
+}
