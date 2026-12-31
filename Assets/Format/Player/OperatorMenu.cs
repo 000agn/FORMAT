@@ -48,6 +48,8 @@ public sealed partial class PlayerClassSelect
         var source = modelSources[selected == 1 || selected == 3 || selected == 5 ? 1 : 0].gameObject;
         GameObject previous = roster[selected].character;
         roster[selected].character = Operator(source, ClassNames[selected], ClassSeeds[selected], choice);
+        if (selected == 3)
+            salvage.BindRack(roster[selected].character.GetComponent<OperatorUniform>());
         previous.SetActive(false);
         Destroy(previous);
     }

@@ -61,6 +61,10 @@ public sealed class GruntController : MonoBehaviour
         controller = GetComponent<CharacterController>();
         runtimeActions = Instantiate(inputActions);
         gameplay = runtimeActions.FindActionMap("Gameplay");
+        if (gameplay != null && gameplay.FindAction("Interact") == null)
+            gameplay.AddAction("Interact", InputActionType.Button, "<Keyboard>/e");
+        if (gameplay != null && gameplay.FindAction("AlternateInteract") == null)
+            gameplay.AddAction("AlternateInteract", InputActionType.Button, "<Keyboard>/f");
         move = gameplay?.FindAction("Move");
         look = gameplay?.FindAction("Look");
         jump = gameplay?.FindAction("Jump");

@@ -1,0 +1,149 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+internal sealed class RamSalvage
+{
+    internal const int Capacity = 6;
+    const int SalePrice = 10;
+    const int MagazineCost = 3;
+    const int ReloadCost = 2;
+    const float Reach = 2.2f;
+
+    readonly List<Transform> pickups = new();
+    GameObject[] slots;
+    readonly InputAction interact, alternate;
+    readonly Transform trader, bench;
+    readonly Transform view;
+    readonly Transform player;
+    readonly RaycastHit[] obstacles = new RaycastHit[8];
+    int credits;
+    internal int Count { get; private set; }
+    internal string Prompt { get; private set; }
+    internal string Balance => $"RAM  {Count}/{Capacity}     {credits} credits";
+
+    internal RamSalvage(GruntController movement, Camera camera, OperatorUniform scavenger)
+    {
+        view = camera.transform;
+        player = movement.transform;
+        BindRack(scavenger);
+        interact = movement.FindGameplayAction("Interact");
+        alternate = movement.FindGameplayAction("AlternateInteract");
+        var safeHouse = Object.FindAnyObjectByType<SafeHouseStronghold>();
+        if (!safeHouse) return;
+
+        var house = safeHouse.transform;
+        trader = house.Find("RAM module tray");
+        bench = house.Find("Armoury workshop/Weapons bench/Workbench top");
+        var waves = Object.FindAnyObjectByType<LondonLineWaves>();
+        if (!waves || !trader) return;
+
+        var street = waves.transform;
+        // Street-local positions on the forecourt, crossing and side approach.
+        foreach (var position in new[] {
+            new Vector3(-2, 0, 4), new Vector3(4, 0, 7), new Vector3(-7, 0, 9),
+            new Vector3(1, -.12f, 16), new Vector3(-3, -.12f, 29), new Vector3(3, -.12f, 43),
+            new Vector3(51, 0, 5), new Vector3(60, 0, -14.4f)
+        })
+        {
+            var module = new GameObject("Salvage RAM").transform;
+            module.SetParent(street, false);
+            module.localPosition = position + Vector3.up * .12f;
+            module.localRotation = Quaternion.Euler(0, 24, 0);
+            var board = Object.Instantiate(trader, module, false);
+            board.localPosition = Vector3.zero;
+            board.localScale = new Vector3(.38f, .04f, .13f);
+            var contacts = Object.Instantiate(house.Find("RAM gold contacts"), module, false);
+            contacts.localPosition = new Vector3(0, .023f, -.05f);
+            contacts.localScale = new Vector3(.36f, .01f, .025f);
+            var light = Object.Instantiate(house.Find("Module lights"), module, false);
+            light.localPosition = new Vector3(0, .025f, .018f);
+            light.localScale = new Vector3(.32f, .012f, .035f);
+            pickups.Add(module);
+        }
+    }
+
+    internal void BindRack(OperatorUniform scavenger)
+    {
+        slots = scavenger.RamSlots;
+        if (slots != null)
+            SetCount(Count);
+    }
+
+    internal void Update(GruntRifle rifle)
+    {
+        Prompt = null;
+        if (interact == null || alternate == null || slots == null) return;
+        float nearest = Reach;
+        Transform target = null;
+        Consider(trader);
+        Consider(bench);
+        foreach (var pickup in pickups) Consider(pickup);
+        if (!target) return;
+
+        bool primary = interact.WasPressedThisFrame();
+        bool secondary = alternate.WasPressedThisFrame();
+        if (target == trader)
+        {
+            if (primary && Count > 0)
+            {
+                credits += Count * SalePrice;
+                SetCount(0);
+            }
+            else if (secondary && credits >= SalePrice)
+            {
+                credits -= SalePrice;
+                rifle.SupplyAmmo(30);
+            }
+            Prompt = $"[E] Sell all RAM · {SalePrice} credits each   [F] +30 reserve · {SalePrice} credits";
+        }
+        else if (target == bench)
+        {
+            if (primary && !rifle.ExtendedMagazine && Count >= MagazineCost)
+            {
+                rifle.ExtendedMagazine = true;
+                SetCount(Count - MagazineCost);
+            }
+            else if (secondary && !rifle.FastReload && Count >= ReloadCost)
+            {
+                rifle.FastReload = true;
+                SetCount(Count - ReloadCost);
+            }
+            string magazine = rifle.ExtendedMagazine ? "Magazine fitted" : $"[E] +10 magazine · {MagazineCost} RAM";
+            string reload = rifle.FastReload ? "Quick reload fitted" : $"[F] −25% reload time · {ReloadCost} RAM";
+            Prompt = magazine + "   " + reload;
+        }
+        else if (Count == Capacity)
+            Prompt = "Pack full · Visit the Safe House";
+        else if (primary)
+        {
+            pickups.Remove(target);
+            Object.Destroy(target.gameObject);
+            SetCount(Count + 1);
+        }
+        else
+            Prompt = "[E] Pick up RAM";
+
+        void Consider(Transform item)
+        {
+            if (!item) return;
+            Vector3 point = item.position + Vector3.up * .09f;
+            float distance = Vector3.Distance(view.position, point);
+            if (distance >= nearest) return;
+            // The first-person camera can sit just above the player's capsule.
+            int hits = Physics.RaycastNonAlloc(view.position, point - view.position, obstacles,
+                distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+                if (!obstacles[i].collider.transform.IsChildOf(player)) return;
+            nearest = distance;
+            target = item;
+        }
+    }
+
+    void SetCount(int count)
+    {
+        Count = count;
+        for (int i = 0; i < slots.Length; i++)
+            slots[i].SetActive(i < count);
+    }
+}

@@ -15,6 +15,8 @@
                 {"name": "EquipRifle", "type": "Button", "id": "ac563ade-710a-4569-bf0f-ce4d723c7db5", "expectedControlType": "Button"},
                 {"name": "EquipUtility", "type": "Button", "id": "951d1f12-d795-45e0-b61f-835f71f7ec09", "expectedControlType": "Button"},
                 {"name": "EquipKnife", "type": "Button", "id": "3e116cf4-9173-43f7-81f2-302ab3e8b0b2", "expectedControlType": "Button"},
+                {"name": "Interact", "type": "Button", "id": "7ef61bbf-2a57-4413-9f45-b198a8d301d8", "expectedControlType": "Button"},
+                {"name": "AlternateInteract", "type": "Button", "id": "8f129953-e12e-46ea-bf62-0af5edd94b23", "expectedControlType": "Button"},
                 {"name": "ClassMenu", "type": "Button", "id": "0124d9de-9cba-406f-bf38-04734401fad1", "expectedControlType": "Button"}
             ],
             "bindings": [
@@ -32,6 +34,8 @@
                 {"id": "3b893652-959f-4dc5-8965-76b9efb6edf7", "path": "<Keyboard>/1", "action": "EquipRifle"},
                 {"id": "2cc9b423-8d93-4f4b-ae50-9e53bd68dd0e", "path": "<Keyboard>/2", "action": "EquipUtility"},
                 {"id": "a0b00d74-9f38-4b52-832f-db77f820e002", "path": "<Keyboard>/3", "action": "EquipKnife"},
+                {"id": "408bb85a-b948-4348-b493-77f74e5cfb28", "path": "<Keyboard>/e", "action": "Interact"},
+                {"id": "23e2d79a-fcfb-4898-ac32-d248370129b2", "path": "<Keyboard>/f", "action": "AlternateInteract"},
                 {"id": "eaf33971-74eb-42c2-8d75-184cd23d642e", "path": "<Keyboard>/tab", "action": "ClassMenu"}
             ]
         }

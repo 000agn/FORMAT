@@ -33,6 +33,8 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
     private int selected;
     private Kit[] roster;
     private LoadoutPortrait portrait;
+    private RamSalvage salvage;
+    private GUIStyle interaction;
     private EquipmentPortraits equipmentPortraits;
     private GUIStyle heading;
     private static readonly Color Accent = new(0.95f, 0.67f, 0.36f);
@@ -63,6 +65,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         Uniform(trooper.character, 11, PlayerPrefs.GetInt(BodyKey(1)));
         roster = new[] { grunt, trooper, DefaultKit(doc), DefaultKit(scavenger), DefaultKit(wrecker), DefaultKit(patch) };
         LoadArmoryChoices();
+        salvage = new RamSalvage(movement, view, scavenger.GetComponent<OperatorUniform>());
         portrait = new LoadoutPortrait(Array.ConvertAll(roster, kit => kit.character));
         equipmentPortraits = new EquipmentPortraits(grunt, trooper);
         grunt.rifle.UseRiggedGlove();
@@ -84,6 +87,8 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         }
         else if (movement.HasGameplayControl)
         {
+            if (activeKit?.character == roster[3].character)
+                salvage.Update(activeKit.rifle);
             if (rifleKey.WasPressedThisFrame())
                 Equip(0);
             else if (utilityKey.WasPressedThisFrame())
@@ -128,6 +133,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         appearanceSlot = -1;
         portrait.Show(index);
         ShowArmory();
+        if (index == 3) portrait.ShowRam(index, salvage.Count);
     }
 
     private void UpdateClassMenu()
@@ -265,6 +271,20 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         Paint(new Rect(x + 4, y, 4, 1), Color.white);
         Paint(new Rect(x, y - 7, 1, 4), Color.white);
         Paint(new Rect(x, y + 4, 1, 4), Color.white);
+        if (activeKit?.character == roster[3].character)
+        {
+            interaction ??= new GUIStyle(description) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            var balance = new Rect(28, Screen.height - 73, 220, 43);
+            Paint(balance, new Color(0.045f, 0.06f, 0.07f, 0.73f));
+            Text(balance, salvage.Balance, interaction, Accent);
+            if (!string.IsNullOrEmpty(salvage.Prompt))
+            {
+                float width = interaction.CalcSize(new GUIContent(salvage.Prompt)).x + 32;
+                var prompt = new Rect(x - width / 2, y + 32, width, 36);
+                Paint(prompt, new Color(0.045f, 0.06f, 0.07f, 0.88f));
+                Text(prompt, salvage.Prompt, interaction, Color.white);
+            }
+        }
         if (slot == 0)
         {
             var panel = new Rect(Screen.width - 173, Screen.height - 73, 145, 43);

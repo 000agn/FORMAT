@@ -235,6 +235,14 @@ internal sealed class LoadoutPortrait : IDisposable
         stage.SetActive(false);
     }
 
+    internal void ShowRam(int index, int count)
+    {
+        var rack = Array.Find(models[index].GetComponentsInChildren<Transform>(true), part => part.name == "RAM rack");
+        if (!rack) return;
+        for (int i = 0; i < rack.childCount - 1; i++)
+            rack.GetChild(i + 1).gameObject.SetActive(i < count);
+    }
+
     public void Dispose()
     {
         Object.Destroy(stage);
