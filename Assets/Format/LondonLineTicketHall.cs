@@ -398,6 +398,12 @@ public sealed partial class LondonLineArt
             Box(brushed,side*5.8f,10.45f,18.88f,.07f,.38f,.07f);
             Box(opal,side*4.5f,10.37f,17.58f,.15f,.08f,2.01f);
         }
+        // Cap the vault above the shaft and overlap both landing ceilings.
+        Box(tile,0,11.84f,16.51f,27.84f,2.5f,.26f);
+        Box(tile,0,12.11f,17.8f,27.84f,2.86f,2.6f);
+        Box(tile,0,7.82f,9.61f,27.83f,.24f,15.76f,-25.48f);
+        foreach (int side in Sides)
+            Box(tile,side*13.78f,7.56f,9.55f,.24f,2.85f,16.1f,-25.48f);
         Flush("Escalator threshold");
     }
 }

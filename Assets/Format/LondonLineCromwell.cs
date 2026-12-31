@@ -18,37 +18,6 @@ public sealed partial class LondonLineArt
         balcony = Finish(iron,"Balcony iron",new Color32(46,49,50,255),.42f);
         foreach (int side in Sides)
         {
-            string name = side < 0 ? "Pelham houses east of the crossing" : "Pelham houses west of the crossing";
-            var row = street.Find(name);
-            foreach (Transform part in row)
-            {
-                if (Mathf.Abs(part.position.x)>22.95f) continue;
-                if (part.name=="Building mass")
-                {
-                    // Keep the full-depth wall behind the new street façade.
-                    part.GetComponent<Renderer>().sharedMaterial = stucco;
-                    var size = part.localScale;
-                    size.y = 15.1f;
-                    if (Mathf.Abs(part.position.x)<10)
-                    {
-                        size.z -= side<0 ? 5.1f : 2.1f;
-                        part.localPosition += Vector3.back*(side<0 ? 2.55f : 1.05f);
-                    }
-                    part.localScale = size;
-                    var center = part.localPosition;
-                    center.y = size.y/2;
-                    part.localPosition = center;
-                }
-                else part.gameObject.SetActive(false);
-            }
-            var returnRow = street.Find(side < 0 ? "Approach west building returns" : "Approach east building returns");
-            foreach (Transform part in returnRow)
-            {
-                if (part.name == "Building mass")
-                    part.GetComponent<Renderer>().sharedMaterial = stucco;
-                if (part.position.z < street.position.z+53.1f && part.name!="Building mass")
-                    part.gameObject.SetActive(false);
-            }
             area = street;
             float radius = side<0 ? 5.15f : 2.1f;
             float edge = side<0 ? 22.39f : 22.9f;

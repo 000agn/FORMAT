@@ -22,7 +22,7 @@ internal sealed class LondonLineWaves : MonoBehaviour
     static readonly Squad[][] Waves =
     {
         new[] {
-            new Squad(Approach.Cromwell, Unit.Hound, Unit.Hound, Unit.Skirmisher, Unit.Skirmisher)
+            new Squad(Approach.Thurloe, Unit.Hound, Unit.Hound, Unit.Skirmisher, Unit.Skirmisher)
         },
         new[] {
             new Squad(Approach.Cromwell, Unit.Skirmisher, Unit.Skirmisher, Unit.Assault, Unit.Assault),
@@ -40,7 +40,7 @@ internal sealed class LondonLineWaves : MonoBehaviour
         new[] {
             new Squad(Approach.Cromwell, Unit.Assault, Unit.Assault, Unit.Sentinel, Unit.Lens),
             new Squad(Approach.West, Unit.Hound, Unit.Hound, Unit.Assault, Unit.Vesper),
-            new Squad(Approach.Thurloe, Unit.Skirmisher, Unit.Skirmisher, Unit.Mite, Unit.Spore)
+            new Squad(Approach.Thurloe, Unit.Hound, Unit.Hound, Unit.Skirmisher, Unit.Skirmisher)
         }
     };
 
@@ -104,7 +104,7 @@ internal sealed class LondonLineWaves : MonoBehaviour
         if (wave == 0)
         {
             var local = transform.InverseTransformPoint(position);
-            if (local.y < -.5f || (local.z < 1f && local.x < 56.4f)) return;
+            if (local.y < -.5f || (local.z < 1f && local.z > -43.5f && local.x < 56f)) return;
         }
 
         elapsed += Time.deltaTime;
@@ -136,48 +136,55 @@ internal sealed class LondonLineWaves : MonoBehaviour
     {
         int row = index / 2;
         float side = index % 2 == 0 ? -1 : 1;
-        float x = (approach == Approach.West ? -1.2f : 1.2f) + side * .6f;
-        float stop = 2f + row * 2f;
-        Vector3[] route;
+        float lane = side * .68f;
+        float x = approach == Approach.West ? -1.25f + lane : 1.25f + lane;
         float delay = row * RowInterval;
+        var path = new List<Vector3>();
+        void Road(float u, float v) => path.Add(new Vector3(u, -.12f, v));
+
         switch (approach)
         {
             case Approach.Thurloe:
-                float z = -14.4f + side * .7f;
-                route = new[] {
-                    new Vector3(69f + side, -.12f, -42f),
-                    new Vector3(69f + side, -.12f, z),
-                    new Vector3(64f, 0, z),
-                    new Vector3(56.4f + stop, 0, z), new Vector3(54.8f, 0, -14.4f)
-                };
-                delay += 3f;
+                Road(25, -53.5f + lane);
+                Road(69 + lane, -53.5f + lane);
+                Road(69 + lane, 17.6f + lane);
+                Road(10, 17.6f + lane);
+                x = lane;
+                Road(x, 15 + lane);
                 break;
             case Approach.West:
-                float crossing = 78f + side;
-                route = new[] {
-                    new Vector3(-63f, -.12f, 104f + side * 2f),
-                    new Vector3(-63f, -.12f, crossing),
-                    new Vector3(x, -.12f, crossing),
-                    new Vector3(x, -.12f, 12f),
-                    new Vector3(x, 0, stop), new Vector3(x * .45f, 0, .25f), new Vector3(x * .45f, -.6f, -2f)
-                };
+                if (index == 0)
+                {
+                    Road(-57, 159);
+                    Road(x, 159);
+                }
+                else
+                {
+                    float turn = index switch { 1 => 114, 2 => 78, _ => 17 };
+                    Road(-63 + (index-2)*1.35f, 153);
+                    Road(-63 + lane, turn + lane);
+                    Road(x, turn + lane);
+                }
                 break;
             default:
-                route = new[] {
-                    new Vector3(x, -.12f, 54f),
-                    new Vector3(x, -.12f, 12f),
-                    new Vector3(x, 0, stop), new Vector3(x * .45f, 0, .25f), new Vector3(x * .45f, -.6f, -2f)
-                };
+                Road(67, 78 + lane);
+                Road(x, 78 + lane);
                 break;
         }
+        Road(x, 12);
+        // Lower the flight path beneath the station canopy.
+        float clearance = (int)type >= (int)Unit.Spore ? -.7f : 0;
+        path.Add(new Vector3(x, clearance, 5));
+        path.Add(new Vector3(x, clearance, -11.8f));
+        path.Add(new Vector3(x, -1.62f + clearance, -18.5f));
 
         if (!models.TryGetValue(type, out var model))
         {
             Debug.LogError($"Missing {type} wave model.");
             return;
         }
-        float speed = approach == Approach.West ? 6f : 4f;
-        active.Add(new Runner(transform, model, route, delay, speed, (int)type >= (int)Unit.Spore));
+        float speed = approach == Approach.West ? 7f : 6f;
+        active.Add(new Runner(transform, model, path.ToArray(), delay, speed, (int)type >= (int)Unit.Spore));
     }
 
     sealed class Runner

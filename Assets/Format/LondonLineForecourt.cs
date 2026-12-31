@@ -23,8 +23,9 @@ public sealed partial class LondonLineArt
         foreach (Transform part in street)
         {
             if (part.name == "Tree canopy") part.GetComponent<Renderer>().enabled = false;
-            if (part.name == "Tree trunk")
+            if (part.name == "Tree trunk" && part.localPosition.z > 0 && part.localPosition.z < 12)
                 Poplar(part.localPosition.x,part.localPosition.z);
+            else if (part.name == "Tree trunk") part.gameObject.SetActive(false);
             if (part.name == "Tree pit edge") part.GetComponent<Renderer>().sharedMaterial = darkSteel;
             if (part.name == "Pelham station forecourt paving" || part.name == "Opposite Pelham pavement")
             {
@@ -97,9 +98,6 @@ public sealed partial class LondonLineArt
         }
         Flush("Pelham forecourt");
         Shopfronts();
-        Terraces(street.Find("Pelham houses west of the crossing"));
-        Terraces(street.Find("Pelham houses east of the crossing"));
-        Terraces(street.Find("Pelham station-side terraces"));
         area = street;
         CromwellPlace(street);
         ExpandDistrict(street);
@@ -262,56 +260,6 @@ public sealed partial class LondonLineArt
             Spill(x,2.12f,1.17f,4.5f);
         }
         Flush("Shopfronts");
-    }
-
-    void Terraces(Transform row)
-    {
-        area = row;
-        var walls = Own(new Material(brickwork));
-        walls.SetTextureScale("_BaseMap",new Vector2(1.42f,5));
-        foreach (Transform part in row)
-        {
-            if (row.localPosition.z>20 && Mathf.Abs(part.position.x)<23) continue;
-            var p = part.localPosition;
-            var size = part.localScale;
-            if (part.name == "Building mass")
-            {
-                if (Mathf.Abs(part.position.x)>48) continue;
-                part.GetComponent<Renderer>().sharedMaterial = walls;
-                Box(stone,p.x+size.x*.5f,p.y,.18f,.29f,size.y,.39f);
-                Box(tile,p.x,size.y+.23f,.17f,size.x,.27f,.54f);
-                Box(stone,p.x,size.y-.13f,.12f,size.x,.14f,.36f);
-                Box(iron,p.x,size.y+.43f,-.08f,size.x,.18f,.43f);
-                Box(stone,p.x,3.14f,.24f,size.x,.24f,.41f);
-                if (row.localPosition.z>20) OppositeShop(p.x,size.x);
-            }
-            if (part.name == "Window stone surround" && p.y>3 && Mathf.Abs(part.position.x)<48)
-            {
-                Box(tile,p.x,p.y+size.y*.5f+.1f,.24f,size.x+.21f,.16f,.26f);
-                Box(tile,p.x,p.y-size.y*.5f,.29f,size.x+.23f,.12f,.32f);
-                foreach (int side in Sides)
-                    Box(stone,p.x+side*size.x*.43f,p.y,.21f,.095f,size.y,.1f);
-            }
-        }
-        Flush("Terrace facades");
-    }
-
-    void OppositeShop(float x, float width)
-    {
-        var board = Mathf.Abs(x)<13f ? enamel : darkSteel;
-        Box(board,x,2.92f,.34f,width-.26f,.5f,.23f);
-        Box(brass,x,3.19f,.37f,width-.22f,.06f,.26f);
-        Box(board,x,.35f,.25f,width-.21f,.65f,.24f);
-        for (int j=-2;j<=2;j++)
-            Box(steel,x+j*width*.19f,1.71f,.32f,.07f,2.09f,.1f);
-        Box(steel,x,2.2f,.32f,width-.34f,.08f,.09f);
-        Box(timber,x,1.07f,.29f,width-.55f,.21f,.07f);
-        if (Mathf.Abs(x)>16) return;
-        string name = Mathf.Abs(x)<8 ? "PELHAM CAFE" : Mathf.Abs(x)<13 ? "THE CORNER SHOP" : "NEWS & BOOKS";
-        Sign(name,x,2.92f,.49f,width-.39f,.43f,180,board);
-        Box(board,x,2.55f,.88f,width-.43f,.08f,1.08f,16);
-        Box(board,x,2.32f,1.36f,width-.43f,.19f,.06f);
-        Spill(x,1.77f,.61f,3.45f);
     }
 
     void Car(float x, float z, Material colour = null)

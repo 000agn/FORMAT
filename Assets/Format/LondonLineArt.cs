@@ -227,7 +227,7 @@ public sealed partial class LondonLineArt : MonoBehaviour
         Flush("Thurloe junction");
         var bus = new GameObject("Pelham double decker").transform;
         bus.SetParent(area,false);
-        bus.SetLocalPositionAndRotation(new Vector3(61,-.12f,18.7f), Quaternion.Euler(0,18,0));
+        bus.SetLocalPositionAndRotation(new Vector3(53,-.12f,20.25f), Quaternion.identity);
         area=bus;
         Box(red,0,2.34f,0,10.7f,4.05f,2.46f);
         Box(iron,0,.52f,0,10.79f,.22f,2.5f);
@@ -249,6 +249,7 @@ public sealed partial class LondonLineArt : MonoBehaviour
         body.center=Vector3.up*2.18f;
         body.size=new Vector3(10.8f,4.36f,2.5f);
         Flush("Route 49");
+        RoadClosures(bus.parent,bus);
     }
 
     void Platform(Transform bore, bool first)

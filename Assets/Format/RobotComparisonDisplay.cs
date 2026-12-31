@@ -8,8 +8,8 @@ using Object = UnityEngine.Object;
 
 internal sealed class RobotComparisonDisplay : MonoBehaviour
 {
-    private Vector3 anchor;
-    private float phase;
+    [SerializeField] private Vector3 anchor;
+    [SerializeField] private float phase;
 
     internal static void Build(Transform street, Transform templates, Action<Object> own)
     {
@@ -34,8 +34,6 @@ internal sealed class RobotComparisonDisplay : MonoBehaviour
             Transform display = new GameObject(name + " comparison model").transform;
             bool landed = name == "Dropship";
             display.SetParent(landed ? street : templates, false);
-            if (landed)
-                display.SetLocalPositionAndRotation(new Vector3(12.1f, 0f, 75.8f), Quaternion.Euler(0, 152f, 0));
             int groups = reader.ReadInt32();
             float bottom = float.PositiveInfinity;
             for (int section = 0; section < groups; section++)
@@ -75,8 +73,14 @@ internal sealed class RobotComparisonDisplay : MonoBehaviour
             }
             if (landed)
             {
-                display.localPosition += Vector3.up * (-.11f - bottom);
-                Debug.Log("Cromwell Place dropship spawned on its landing gear.");
+                void Land(Transform ship, float x, float z, float yaw, float scale)
+                {
+                    ship.localScale = Vector3.one * scale;
+                    ship.SetLocalPositionAndRotation(new Vector3(x, -.12f-bottom*scale, z), Quaternion.Euler(0,yaw,0));
+                }
+                Land(display, -63, 159, 135, 1);
+                Land(Object.Instantiate(display,street,false), 73, 78, -90, 1);
+                Land(Object.Instantiate(display,street,false), 22, -53.5f, 90, .56f);
                 continue;
             }
             var hover = display.gameObject.AddComponent<RobotComparisonDisplay>();
