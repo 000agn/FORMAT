@@ -102,6 +102,7 @@ public sealed partial class LondonLineArt
         Terraces(street.Find("Pelham station-side terraces"));
         area = street;
         CromwellPlace(street);
+        ExpandDistrict(street);
         Car(-24,14.5f);
         Car(31,20.8f);
         Flush("Pelham traffic");
@@ -313,7 +314,7 @@ public sealed partial class LondonLineArt
         Spill(x,1.77f,.61f,3.45f);
     }
 
-    void Car(float x, float z)
+    void Car(float x, float z, Material colour = null)
     {
         var vehicle = new GameObject("Pelham saloon").transform;
         vehicle.SetParent(area,false);
@@ -321,7 +322,7 @@ public sealed partial class LondonLineArt
         var body = vehicle.gameObject.AddComponent<BoxCollider>();
         body.size = new Vector3(4.45f,1.36f,1.78f);
         body.center = Vector3.up*.68f;
-        var paint = Finish(steel,"Blue lacquer",new Color32(34,106,180,255),.65f);
+        var paint = colour ?? Finish(steel,"Blue lacquer",new Color32(34,106,180,255),.65f);
         Box(paint,x,.63f,z,4.45f,.64f,1.77f);
         Box(glass,x-.15f,1.15f,z,2.25f,.48f,1.56f);
         Box(paint,x-.15f,1.42f,z,2.31f,.08f,1.6f);
