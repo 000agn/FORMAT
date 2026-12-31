@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 // Shared by the saved Pelham scene and TubeStationPreview. Batch small trim by
 // material and area so the repeated joints don't become thousands of renderers.
-public sealed class LondonLineArt : MonoBehaviour
+public sealed partial class LondonLineArt : MonoBehaviour
 {
     readonly List<Object> owned = new();
     readonly Dictionary<Material, List<CombineInstance>> parts = new();
@@ -68,18 +68,19 @@ public sealed class LondonLineArt : MonoBehaviour
         clear.SetOverrideTag("RenderType", "Transparent");
         clear.renderQueue = 3000;
 
-        Exterior(street);
+        PlatformMaterials();
         Concourse(hall, desk);
+        Exterior(street);
         foreach (Transform t in transform)
             if (t.name.EndsWith("single track vault")) Platform(t, t.name.StartsWith("Platform 1"));
     }
 
     void Box(Material m, float x, float y, float z, float w, float h, float d,
-        float pitch = 0, float yaw = 0, float roll = 0, bool round = false)
+        float pitch = 0, float yaw = 0, float roll = 0, bool round = false, Mesh model = null)
     {
         if (!parts.TryGetValue(m, out var list)) parts[m] = list = new List<CombineInstance>();
         list.Add(new CombineInstance {
-            mesh = round ? cylinder : cube,
+            mesh = model ?? (round ? cylinder : cube),
             transform = Matrix4x4.TRS(new Vector3(x,y,z), Quaternion.Euler(pitch,yaw,roll),
                 new Vector3(w, round ? h/2 : h,d))
         });
@@ -104,7 +105,7 @@ public sealed class LondonLineArt : MonoBehaviour
         parts.Clear();
     }
 
-    void Sign(string caption, float x, float y, float z, float width, float height, float yaw = 180)
+    TextMesh Sign(string caption, float x, float y, float z, float width, float height, float yaw = 180, Material board = null)
     {
         var face = Instantiate(label.Find("LONDON LINE"), area, false);
         face.name = caption;
@@ -112,8 +113,10 @@ public sealed class LondonLineArt : MonoBehaviour
             Quaternion.Euler(0,yaw,0));
         var text = face.GetComponent<TextMesh>();
         text.text = caption;
-        text.characterSize = Mathf.Min(height*.012f, width*.016f/caption.Length);
-        Box(navy,x,y,z,width,height,.10f,yaw:yaw);
+        text.characterSize = Mathf.Min(height*.125f, width*.158f/caption.Length);
+        if (board == darkSteel) text.color = new Color32(255, 192, 59, 255);
+        Box(board ?? navy,x,y,z,width,height,.10f,yaw:yaw);
+        return text;
     }
 
     void Spill(float x, float y, float z, float range)
@@ -132,8 +135,9 @@ public sealed class LondonLineArt : MonoBehaviour
         area = street;
         var sun = street.parent.Find("Overcast street daylight").GetComponent<Light>();
         sun.color = new Color32(255,225,191,255);
-        sun.intensity = 1.18f;
-        sun.transform.rotation = Quaternion.Euler(39,148,0);
+        sun.intensity = 1.48f;
+        sun.transform.rotation = Quaternion.Euler(38,151,0);
+        Camera.main.backgroundColor = new Color32(149,195,236,255);
         street.Find("PELHAM STREET sign").gameObject.SetActive(false);
         street.Find("Upper station red masonry").GetComponent<Renderer>().sharedMaterial = stone;
         // Face the player approaching down local +Z. The existing pier colliders stay in place.
@@ -158,11 +162,16 @@ public sealed class LondonLineArt : MonoBehaviour
             Spill(s*3.1f,2.42f,1.45f,6);
         }
         Flush("Portland stone entrance");
+        var terracotta = Own(new Material(red));
+        terracotta.SetTexture("_BaseMap",porcelain.GetTexture("_BaseMap"));
+        terracotta.SetTextureScale("_BaseMap",new Vector2(1.45f,2.16f));
         for(int bay=0;bay<4;bay++)
         {
             float x = -8.5f-5*bay;
-            Box(red,x,3.4f,.56f,5,6.8f,.29f);
-            for(int j=1;j<26;j++) Box(iron,x,j*.26f,.71f,5,.012f,.012f);
+            Box(terracotta,x,3.4f,.56f,5,6.8f,.29f);
+            Box(red,x,6.85f,.63f,5,.19f,.64f);
+            Box(red,x+2.42f,3.24f,.76f,.26f,6.46f,.26f);
+            Box(brass,x,6.21f,.81f,5,.08f,.19f);
             Box(glass,x,1.88f,.75f,3.72f,3.44f,.12f);
             Box(glass,x,3.6f,.76f,3.72f,.12f,3.72f,pitch:90,round:true);
             for(int i=0;i<24;i++)
@@ -179,23 +188,12 @@ public sealed class LondonLineArt : MonoBehaviour
                 Box(y>6?tile:iron,x,y,.91f,y>6?5:3.76f,.12f,.14f);
         }
         Flush("Glazed arcade");
+        Forecourt(street);
         Streets();
     }
 
     void Streets()
     {
-        for(int i=-30;i<=30;i++) Box(concrete,i*1.2f,.003f,6,.018f,.006f,12);
-        for(int i=1;i<=15;i++) Box(concrete,0,.004f,i*.8f,72,.006f,.018f);
-        string[] shops={"CAVENDISH CYCLES","KENSINGTON DELI","FINLAY'S BOOKS","THURLOE CAFE"};
-        for(int i=0;i<shops.Length;i++)
-        {
-            float x=8.5f+5*i;
-            Sign(shops[i],x,3.1f,.55f,4.8f,.58f);
-            for(int j=-7;j<=7;j++)
-                Box(j%2==0?red:tile,x+j*.3f,2.61f,.94f,.3f,.08f,1.26f,18);
-            for(int j=-2;j<=2;j++) Box(iron,x+j,1.45f,.4f,.07f,2.8f,.09f);
-            Spill(x,2.23f,.94f,4);
-        }
         // Rail-mounted Sheffield stands sit against the existing fence.
         for(int i=0;i<5;i++)
         {
@@ -253,126 +251,10 @@ public sealed class LondonLineArt : MonoBehaviour
         Flush("Route 49");
     }
 
-    void Concourse(Transform hall, Transform desk)
-    {
-        area=hall;
-        var indicator=Finish(lamp,"Gate arrow",Color.green,.3f);
-        indicator.SetColor("_EmissionColor",new Color(.08f,1.8f,.2f));
-        var terrazzo=Aggregate("Terrazzo",new Color32(195,186,172,255),.55f,.52f);
-        foreach(Transform t in hall)
-        {
-            Vector3 p=t.localPosition;
-            switch(t.name)
-            {
-                case "Linear ceiling fixture":
-                case "Ceiling rib":
-                case "Concourse column base":
-                case "Column enamel trim":
-                    t.GetComponent<Renderer>().enabled=false;
-                    break;
-                case "Tiled concourse column":
-                    t.GetComponent<Renderer>().enabled=false;
-                    Disc(concrete,p.x,3.5f,p.z,1.26f,7);
-                    Disc(steel,p.x,.14f,p.z,1.31f,.28f);
-                    Disc(navy,p.x,3.44f,p.z,1.29f,.28f);
-                    break;
-                case "Concourse ceiling": t.GetComponent<Renderer>().sharedMaterial=concrete; break;
-                case "Concourse floor":
-                case "Exit stair": t.GetComponent<Renderer>().sharedMaterial=terrazzo; break;
-                case "Concourse lighting":
-                    t.GetComponent<Light>().color=new Color32(255,232,210,255);
-                    break;
-                case "Stainless ticket barrier":
-                    Box(iron,p.x,.85f,10.83f,.3f,.37f,.06f);
-                    foreach(int s in Sides)
-                        Box(indicator,p.x+s*.042f,.87f,10.87f,.045f,.136f,.024f,roll:-s*38);
-                    Disc(gold,p.x,1.18f,10.53f,.21f,.04f);
-                    break;
-            }
-        }
-        for(int i=0;i<=7;i++)
-        {
-            Box(concrete,0,6.77f,i*34f/7,60,.61f,.48f);
-            Box(concrete,(i-3.5f)*60/7,6.77f,17,.48f,.61f,34);
-            if(i==7) continue;
-            for(int j=-3;j<=3;j++)
-            {
-                float x=j*60f/7, z=(i+.5f)*34/7;
-                if(Mathf.Abs(j)==2 || Vector2.Distance(new Vector2(x,z),new Vector2(7.2f,15.4f))<5) continue;
-                Disc(steel,x,6.94f,z,2.66f,.22f);
-                Disc(lamp,x,6.8f,z,2.48f,.08f);
-            }
-        }
-        foreach(int s in Sides)
-        {
-            float x=3.12f*s;
-            Box(clear,x,1.43f,36.6f,.045f,.82f,5.34f,-17.3f);
-            Box(steel,x,1.9f,36.6f,.098f,.1f,5.46f,-17.3f);
-            for(int i=0;i<=4;i++) Disc(steel,x,.64f+i*.405f,34+i*1.3f,.088f,1.08f);
-            Box(steel,s*2.52f,5.13f,19.12f,.058f,3.42f,.058f);
-        }
-        Sign("<  TICKETS      PLATFORMS  1  &  2",0,3.45f,19.13f,6.72f,.73f);
-        Sign("PLATFORMS",0,3.25f,9.68f,3.2f,.57f);
-        Flush("Ticket hall");
-        area=desk;
-        foreach(var pane in desk.GetComponentsInChildren<Renderer>())
-            if(pane.name=="Glass infill") pane.sharedMaterial=navy;
-        Disc(steel,0,.43f,0,3.72f,.15f);
-        Disc(lamp,0,2.51f,0,3.64f,.065f);
-        Sign("ASSISTANCE",0,2.73f,1.98f,2.64f,.39f);
-        Flush("Assistance");
-    }
-
     void Platform(Transform bore, bool first)
     {
         area=bore;
-        bore.Find("Curved enamel ceiling").GetComponent<Renderer>().sharedMaterial=tile;
-        foreach(Transform t in bore)
-        {
-            if(t.name=="Curved arch trim" || t.name.EndsWith("arch jamb"))
-                t.GetComponent<Renderer>().sharedMaterial=red;
-            if(t.name=="Platform fluorescent spill")
-                t.GetComponent<Light>().color=new Color32(255,232,202,255);
-        }
-        foreach(int s in Sides)
-        {
-            Box(tile,0,1.091f,s*2.28f,155.9f,.02f,.51f);
-            for(int i=-779;i<=779;i++)
-                Box(stone,i*.1f,1.106f,s*2.28f,.043f,.013f,.40f);
-            Box(iron,0,7.22f,s*.64f,155,.18f,.095f);
-            Box(steel,0,7.08f,s*2.15f,155,.14f,.34f);
-            for(int i=-25;i<=25;i++)
-                Box(lamp,i*3,6.99f,s*2.15f,2.78f,.062f,.235f);
-            for(int i=-6;i<=6;i++)
-            {
-                float x=i*12.48f+6.24f;
-                if(Mathf.Abs(x)<19 && !(first && s>0 && Mathf.Abs(x)<8)) continue;
-                Sign("LONDON LINE",x,3.26f,s*8.22f,2.5f,.46f,s>0?0:180);
-                for(int j=0;j<32;j++)
-                {
-                    float a=j*Mathf.PI/16;
-                    Box(red,x+.77f*Mathf.Cos(a),3.26f+.77f*Mathf.Sin(a),s*8.31f,
-                        .19f,.17f,.065f,roll:a*Mathf.Rad2Deg);
-                }
-            }
-        }
-        for(int j=-3;j<=3;j++) Box(j==1?red:iron,0,7.26f,j*.15f,155,.13f,.12f);
-        for(int i=-77;i<=77;i++)
-        {
-            Box(steel,i,7.1f,0,.072f,.063f,1.42f);
-            if(i%4==0) Box(steel,i,7.48f,0,.065f,.78f,.065f);
-        }
-        for(int i=-5;i<=5;i++)
-        {
-            float a=i*Mathf.PI/14;
-            Box(stone,0,5.03f+2.82f*Mathf.Cos(a),8.46f*Mathf.Sin(a),155,.042f,.042f);
-        }
-        foreach(int s in Sides)
-        {
-            Sign("STATION C    /    LONDON LINE",s*8,4.98f,s*4.6f,4.98f,.64f,-s*90);
-            foreach(int k in Sides) Box(iron,s*8,6.2f,s*4.6f+k*1.7f,.055f,2,.055f);
-        }
-        Flush("Platform finishes");
+        PlatformShell(bore, first);
         if(!first) return;
 
         // Keep the track crossings at x=0 and 15.6 clear. The wreck is on

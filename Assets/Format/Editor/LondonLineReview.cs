@@ -5,12 +5,12 @@ using UnityEngine;
 internal static class LondonLineReview
 {
     [MenuItem("FORMAT/London Line/Capture player views", true)]
-    static bool CanCapture() => Application.isPlaying && Object.FindFirstObjectByType<LondonLineArt>() != null;
+    static bool CanCapture() => Application.isPlaying && Object.FindAnyObjectByType<LondonLineArt>() != null;
 
     [MenuItem("FORMAT/London Line/Capture player views")]
     static void Capture()
     {
-        var root = Object.FindFirstObjectByType<LondonLineArt>().transform;
+        var root = Object.FindAnyObjectByType<LondonLineArt>().transform;
         var hall = root.Find("Station B — ticket hall and street entrance");
         var street = hall.Find("Pelham Street, Thurloe Street and the Bullnose");
         var player = GameObject.Find("Grunt");
@@ -31,15 +31,17 @@ internal static class LondonLineReview
             View("approach", street, 0, -.12f, 26, 180);
             View("forecourt", street, 9, 0, 10, 220);
             View("junction", street, 52, 0, 8, 100);
-            View("gates", hall, -1, 0, 33, 180);
-            View("stairs", hall, 1, 0, 30, 0);
+            View("gates", hall, -3.5f, 0, 7, 13);
+            View("stairs", hall, 0, 0, 15, 0);
+            View("street-exit", street, 0, 0, 1.3f, 0);
             View("escalators", hall, 0, 0, 5, 180);
             View("platform", root, -6, 1.08f, 34, 90);
             View("carriage", root, 19, 1.08f, 33.6f, 103);
             View("second-platform", root, 22, 1.08f, 47.7f, -90);
             Debug.Log("London Line player views saved in " + Path.GetFullPath(folder));
             var controller = player.GetComponent<CharacterController>();
-            Check(hall, new Vector3(0,0,32), new Vector3(0,0,3));
+            Check(hall, new Vector3(0,0,21), new Vector3(0,0,3));
+            Check(hall, new Vector3(0,1.62f,27.4f), new Vector3(0,1.62f,39));
             foreach (float lane in new[] { -2.18f, 2.18f })
                 Check(hall, new Vector3(lane,0,4), new Vector3(lane,0,-2));
             foreach (float track in new[] { 29.8f, 51.9f })

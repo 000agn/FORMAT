@@ -156,6 +156,7 @@ public static class SafeHousePreview
         LightAt(root, "North corridor light", new Vector3(0, 2.67f, 9.4f), new Color32(255, 114, 84, 255), 4.5f, 7);
         LightAt(root, "Duct light", new Vector3(8.1f, 1.32f, 4.5f), new Color32(235, 104, 77, 255), 2.6f, 4);
 
+        root.gameObject.AddComponent<SafeHouseStronghold>();
         AssetDatabase.SaveAssets();
         if (!EditorSceneManager.SaveScene(room, ScenePath))
             throw new InvalidOperationException($"Could not save {ScenePath}.");
