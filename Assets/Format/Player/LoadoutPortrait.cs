@@ -154,7 +154,7 @@ internal sealed class LoadoutPortrait : IDisposable
             string name = node.name;
             if (name.StartsWith("Module ") && int.TryParse(name.Substring(7), out int id))
             {
-                if (id == 2 || (id >= 100 && id <= 105)) return 0;
+                if (id == 2 || (id >= 100 && id <= 105) || id >= 200) return 0;
                 if (id <= 111) return 1;
                 if (id <= 117) return 2;
                 return 4;

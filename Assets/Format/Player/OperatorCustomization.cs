@@ -24,7 +24,7 @@ internal sealed class OperatorCustomization
         new[] { "Class default", "Utility belt", "Medic belt" },
         new[] { "Class default", "Field watch", "Signal band" }
     };
-    private static readonly int[] Helmets = { -1, 100, 102, 2, 101, 103, 104, 105 };
+    private static readonly int[] Helmets = { -1, 200, 102, 2, 201, 103, 104, 105 };
     private static readonly int[] Carriers = { -1, 106, 107, -1, 108, 109, 110, 111 };
     private static readonly int[] Packs = { -1, 112, 116, -1, 113, 114, 115, 117 };
     private static readonly Color32[] ShirtColors = {
@@ -54,7 +54,7 @@ internal sealed class OperatorCustomization
     private Transform importedBack;
 
     internal OperatorCustomization(int seed, int body, Transform[] joints, Transform carrier, Transform pack,
-        Material template, List<Object> owned, Transform[][] accessories)
+        Material template, List<Object> owned, Transform[][] accessories, System.Action addBodyBridges)
     {
         this.joints = joints;
         this.carrier = carrier;
@@ -64,10 +64,8 @@ internal sealed class OperatorCustomization
         this.accessories = accessories;
         preference = "FORMAT.outfit." + seed + ".";
         medic = seed == 13;
-        if (body == 1 || (body == 0 && seed == 23))
-            InstallBody("OperatorV9_scavenger");
-        else if (body == 2 || (body == 0 && seed == 11))
-            InstallBody("OperatorV9_trooper");
+        InstallBody(body == 1 ? "OperatorV9_trooper" : "OperatorV9_scavenger");
+        addBodyBridges();
         CacheTintTargets();
         for (int slot = 0; slot < Slots.Length; slot++)
             Set(slot, Mathf.Clamp(PlayerPrefs.GetInt(preference + slot), 0, Options[slot].Length - 1), false);
@@ -215,8 +213,8 @@ internal sealed class OperatorCustomization
 
     private GameObject LoadModule(int key, Transform socket, Vector3 offset, bool shadows)
     {
-        int index = key >= 100 ? key - 100 : key;
-        using BinaryReader data = Open(key >= 100 ? "OperatorKitV11" : "OperatorModules");
+        int index = key >= 200 ? key - 200 : key >= 100 ? key - 100 : key;
+        using BinaryReader data = Open(key >= 200 ? "OperatorKitV12" : key >= 100 ? "OperatorKitV11" : "OperatorModules");
         if (data == null || index >= data.ReadInt32())
             return null;
         for (int i = 0; i < index; i++)

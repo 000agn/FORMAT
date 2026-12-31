@@ -30,6 +30,21 @@ public sealed class GruntController : MonoBehaviour
     public bool HasGameplayControl { get; private set; }
     public bool IsSprinting { get; private set; }
     public bool SelectingClass { get; private set; }
+    public int Health { get; private set; } = 100;
+    private float lastRobotHit = float.NegativeInfinity;
+
+    internal void TakeRobotDamage(int amount)
+    {
+        if (SelectingClass || Health <= 0 || Time.time - lastRobotHit < .45f)
+            return;
+        lastRobotHit = Time.time;
+        Health = Mathf.Max(0, Health - amount);
+        if (Health == 0)
+        {
+            HasGameplayControl = false;
+            SetCursorLocked(false);
+        }
+    }
 
     public void SetClassSelection(bool open)
     {
@@ -112,7 +127,7 @@ public sealed class GruntController : MonoBehaviour
 
     private bool UpdateCursor()
     {
-        if (SelectingClass)
+        if (SelectingClass || Health <= 0)
             return false;
 
         if (Keyboard.current?.escapeKey.wasPressedThisFrame == true)

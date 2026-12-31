@@ -1,8 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Street-local waypoints. Each squad advances in two files and holds at the
-// entrance until its short preview ends. No combat or player targeting here.
+// Squads follow the street approaches, then pursue the player through the station.
 internal sealed class LondonLineWaves : MonoBehaviour
 {
     enum Unit { Hound, Skirmisher, Assault, Spore, Lens, Sentinel, Vesper, Mite }
@@ -46,14 +45,19 @@ internal sealed class LondonLineWaves : MonoBehaviour
     };
 
     const float RowInterval = 2f;
-    const float EntranceHold = 4f;
     const float BetweenWaves = 7f;
     readonly Dictionary<Unit, GameObject> models = new();
     readonly List<Runner> active = new();
-    Transform player;
+    GruntController player;
+    readonly List<Vector3> trail = new();
     int wave;
     float elapsed;
     float nextStart;
+    int waveSize;
+    internal int Wave => wave;
+    internal int WaveCount => Waves.Length;
+    internal int Remaining => active.Count;
+    internal int WaveSize => waveSize;
 
     internal void Initialize(Mesh cube, System.Action<Object> own)
     {
@@ -85,16 +89,22 @@ internal sealed class LondonLineWaves : MonoBehaviour
     void Start()
     {
         var grunt = GameObject.Find("Grunt");
-        if (grunt) player = grunt.transform;
+        if (grunt) player = grunt.GetComponent<GruntController>();
     }
 
     void Update()
     {
-        if (!player) return;
+        if (!player || player.SelectingClass || player.Health == 0) return;
+        Vector3 position = player.transform.position;
+        if (trail.Count == 0 || (position - trail[trail.Count - 1]).sqrMagnitude >= 1.35f)
+        {
+            trail.Add(position);
+            if (trail.Count > 120) trail.RemoveAt(0);
+        }
         if (wave == 0)
         {
-            var position = transform.InverseTransformPoint(player.position);
-            if (position.y < -.5f || (position.z < 1f && position.x < 56.4f)) return;
+            var local = transform.InverseTransformPoint(position);
+            if (local.y < -.5f || (local.z < 1f && local.x < 56.4f)) return;
         }
 
         elapsed += Time.deltaTime;
@@ -109,13 +119,14 @@ internal sealed class LondonLineWaves : MonoBehaviour
                 for (int i = 0; i < squad.units.Length; i++)
                     Schedule(squad.approach, squad.units[i], i);
             wave++;
+            waveSize = active.Count;
             elapsed = 0;
             Debug.Log($"London Line wave {wave}/{Waves.Length} scheduled {active.Count} robots.");
         }
 
         for (int i = active.Count - 1; i >= 0; i--)
         {
-            if (!active[i].Advance(elapsed)) continue;
+            if (!active[i].Advance(elapsed, player, trail)) continue;
             active.RemoveAt(i);
             nextStart = elapsed + BetweenWaves;
         }
@@ -137,7 +148,7 @@ internal sealed class LondonLineWaves : MonoBehaviour
                     new Vector3(69f + side, -.12f, -42f),
                     new Vector3(69f + side, -.12f, z),
                     new Vector3(64f, 0, z),
-                    new Vector3(56.4f + stop, 0, z)
+                    new Vector3(56.4f + stop, 0, z), new Vector3(54.8f, 0, -14.4f)
                 };
                 delay += 3f;
                 break;
@@ -148,14 +159,14 @@ internal sealed class LondonLineWaves : MonoBehaviour
                     new Vector3(-63f, -.12f, crossing),
                     new Vector3(x, -.12f, crossing),
                     new Vector3(x, -.12f, 12f),
-                    new Vector3(x, 0, stop)
+                    new Vector3(x, 0, stop), new Vector3(x * .45f, 0, .25f), new Vector3(x * .45f, -.6f, -2f)
                 };
                 break;
             default:
                 route = new[] {
                     new Vector3(x, -.12f, 54f),
                     new Vector3(x, -.12f, 12f),
-                    new Vector3(x, 0, stop)
+                    new Vector3(x, 0, stop), new Vector3(x * .45f, 0, .25f), new Vector3(x * .45f, -.6f, -2f)
                 };
                 break;
         }
@@ -166,7 +177,7 @@ internal sealed class LondonLineWaves : MonoBehaviour
             return;
         }
         float speed = approach == Approach.West ? 6f : 4f;
-        active.Add(new Runner(transform, model, route, delay, speed));
+        active.Add(new Runner(transform, model, route, delay, speed, (int)type >= (int)Unit.Spore));
     }
 
     sealed class Runner
@@ -175,29 +186,34 @@ internal sealed class LondonLineWaves : MonoBehaviour
         readonly GameObject model;
         readonly Vector3[] route;
         readonly float delay, speed;
-        Transform body;
+        StationRobot robot;
         int leg = 1;
-        float distance;
-        float arrival;
+        readonly bool flying;
+        Vector3 pursuit;
         Transform[] legs;
 
-        internal Runner(Transform street, GameObject model, Vector3[] route, float delay, float speed)
+        internal Runner(Transform street, GameObject model, Vector3[] route, float delay, float speed, bool flying)
         {
             this.street = street;
             this.model = model;
             this.route = route;
             this.delay = delay;
             this.speed = speed;
+            this.flying = flying;
         }
 
-        internal bool Advance(float time)
+        internal bool Advance(float time, GruntController player, List<Vector3> trail)
         {
             if (time < delay) return false;
-            if (!body)
+            if (ReferenceEquals(robot, null))
             {
-                body = new GameObject(model.name).transform;
+                Transform body = new GameObject(model.name).transform;
                 body.SetParent(street, false);
+                body.localPosition = route[0];
                 var visual = Instantiate(model, body, false);
+                robot = body.gameObject.AddComponent<StationRobot>();
+                robot.Configure(visual, flying);
+                pursuit = body.position;
                 var joints = new List<Transform>();
                 foreach (var joint in visual.GetComponentsInChildren<Transform>())
                     if (joint.name.StartsWith("Thigh_") || joint.name.EndsWith("_Upper"))
@@ -205,36 +221,40 @@ internal sealed class LondonLineWaves : MonoBehaviour
                 legs = joints.ToArray();
             }
 
-            float travelled = (time - delay) * speed;
-            while (leg < route.Length)
-            {
-                var direction = route[leg] - route[leg - 1];
-                float length = direction.magnitude;
-                if (travelled < distance + length)
-                {
-                    body.localPosition = route[leg - 1] + direction.normalized * (travelled - distance);
-                    body.localRotation = Quaternion.LookRotation(new Vector3(direction.x, 0, direction.z));
-                    for (int i = 0; i < legs.Length; i++)
-                    {
-                        bool opposite = i == 1 || i == 2;
-                        float swing = Mathf.Sin(travelled * 4f) * 25f;
-                        legs[i].localRotation = Quaternion.Euler(opposite ? -swing : swing, 0, 0);
-                    }
-                    return false;
-                }
-                distance += length;
-                leg++;
-            }
+            if (!robot || robot.Destroyed) return true;
+            if (robot.TryAttack(player)) return false;
 
-            if (arrival == 0)
+            Vector3 target = player.transform.position;
+            bool direct = (target - robot.Position).sqrMagnitude < 17f * 17f && robot.CanReach(target, player.transform);
+            if (direct)
+                pursuit = target;
+            else if (leg < route.Length)
             {
-                body.localPosition = route[route.Length - 1];
-                foreach (var joint in legs) joint.localRotation = Quaternion.identity;
-                arrival = time;
+                pursuit = street.TransformPoint(route[leg]);
+                Vector3 delta = pursuit - robot.Position;
+                delta.y = 0;
+                if (delta.sqrMagnitude < .6f * .6f) leg++;
             }
-            if (time < arrival + EntranceHold) return false;
-            Destroy(body.gameObject);
-            return true;
+            else
+            {
+                for (int i = trail.Count - 1; i >= 0; i--)
+                {
+                    if ((trail[i] - robot.Position).sqrMagnitude > 14f * 14f) continue;
+                    if (robot.CanReach(trail[i], player.transform))
+                    {
+                        pursuit = trail[i];
+                        break;
+                    }
+                }
+            }
+            robot.MoveTo(pursuit, speed);
+            for (int i = 0; i < legs.Length; i++)
+            {
+                bool opposite = i == 1 || i == 2;
+                float swing = Mathf.Sin(time * speed * 4f) * 25f;
+                legs[i].localRotation = Quaternion.Euler(opposite ? -swing : swing, 0, 0);
+            }
+            return false;
         }
     }
 }

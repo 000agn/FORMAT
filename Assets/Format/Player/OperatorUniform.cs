@@ -353,10 +353,29 @@ internal sealed class OperatorUniform : MonoBehaviour
         var band = Accessory(sockets[5], "Signal band");
         Part(band, "Signal tape", tube, accent, new(-208,0,0), new(130,42,135), new(0,0,-90));
         Customization = new OperatorCustomization(seed, body, sockets, vest, pack, template, owned,
-            new[] { new[]{gaiter,faceWrap}, new[]{amber,smoke}, new[]{headset}, new[]{utilityBelt,medicBelt}, new[]{watch,band} });
-        if (seed == 23)
+            new[] { new[]{gaiter,faceWrap}, new[]{amber,smoke}, new[]{headset}, new[]{utilityBelt,medicBelt}, new[]{watch,band} },
+            AddBodyBridges);
+        void AddBodyBridges()
         {
-            var rack = Mount(torso, "RAM rack", new(0, -30, -240));
+            Mesh torsoCore = Loft("Continuous torso underlayer", 16,
+                new(-.36f,.132f,.095f,0), new(-.26f,.146f,.106f,0), new(-.16f,.139f,.103f,0),
+                new(-.04f,.152f,.108f,0), new(.08f,.173f,.114f,0),
+                new(.17f,.194f,.118f,0), new(.23f,.139f,.091f,0), new(.30f,.050f,.052f,0));
+            Part(torso, "Continuous torso", torsoCore, jacket, default, new(1000,1000,1000));
+            for (int side = 0; side < 2; side++)
+            {
+                Part(sockets[3+side], "Deltoid underlayer", shell, jacket, default, new(162,156,148));
+                Part(sockets[5+side], "Elbow underlayer", shell, jacket, default, new(115,110,110));
+                Part(sockets[5+side], "Wrist underlayer", shell, glove,
+                    new((side == 0 ? -1 : 1)*215,0,0), new(74,72,72));
+                Part(sockets[11+side], "V9 fabric knee underlayer", shell, legs,
+                    new(0,-8,0), new(123,147,120));
+                Part(sockets[11+side], "V9 fabric ankle underlayer", shell, legs,
+                    new(0,-324,5), new(108,116,113));
+            }
+        }
+        {
+            var rack = Mount(torso, "RAM rack", new(0, -30, -345));
             Part(rack, "Rack plate", block, hard, default, new(240, 282, 34));
             var board = Dye("RAM board", Tint("38bf8f"));
             RamSlots = new GameObject[RamSalvage.Capacity];

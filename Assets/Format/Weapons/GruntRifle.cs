@@ -227,6 +227,7 @@ public sealed class GruntRifle : MonoBehaviour
         if (Physics.Raycast(view.position, view.forward, out RaycastHit hit, settings.range,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
+            hit.collider.GetComponentInParent<StationRobot>()?.Hit(hit.point);
             for (int i = 0; i < 5; i++)
             {
                 var spark = new ParticleSystem.EmitParams

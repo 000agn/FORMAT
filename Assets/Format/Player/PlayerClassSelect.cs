@@ -34,6 +34,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
     private Kit[] roster;
     private LoadoutPortrait portrait;
     private RamSalvage salvage;
+    private LondonLineWaves waves;
     private GUIStyle interaction;
     private EquipmentPortraits equipmentPortraits;
     private GUIStyle heading;
@@ -56,16 +57,17 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         ShowKit(grunt, false);
         ShowKit(trooper, false);
         StoreBodySources();
-        GameObject doc = Operator(grunt.character, "Doc", 13, PlayerPrefs.GetInt(BodyKey(2)));
+        GameObject doc = Operator(grunt.character, "Doc", 13, GetBody(2));
 
-        GameObject scavenger = Operator(trooper.character, "Scavenger", 23, PlayerPrefs.GetInt(BodyKey(3)));
-        GameObject wrecker = Operator(grunt.character, "Wrecker", 37, PlayerPrefs.GetInt(BodyKey(4)));
-        GameObject patch = Operator(trooper.character, "Patch", 47, PlayerPrefs.GetInt(BodyKey(5)));
-        Uniform(grunt.character, 7, PlayerPrefs.GetInt(BodyKey(0)));
-        Uniform(trooper.character, 11, PlayerPrefs.GetInt(BodyKey(1)));
+        GameObject scavenger = Operator(trooper.character, "Scavenger", 23, GetBody(3));
+        GameObject wrecker = Operator(grunt.character, "Wrecker", 37, GetBody(4));
+        GameObject patch = Operator(trooper.character, "Patch", 47, GetBody(5));
+        Uniform(grunt.character, 7, GetBody(0));
+        Uniform(trooper.character, 11, GetBody(1));
         roster = new[] { grunt, trooper, DefaultKit(doc), DefaultKit(scavenger), DefaultKit(wrecker), DefaultKit(patch) };
         LoadArmoryChoices();
         salvage = new RamSalvage(movement, view, scavenger.GetComponent<OperatorUniform>());
+        waves = FindAnyObjectByType<LondonLineWaves>();
         portrait = new LoadoutPortrait(Array.ConvertAll(roster, kit => kit.character));
         equipmentPortraits = new EquipmentPortraits(grunt, trooper);
         grunt.rifle.UseRiggedGlove();
@@ -76,6 +78,12 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
 
     private void Update()
     {
+        if (movement.Health == 0)
+        {
+            if (Keyboard.current?.enterKey.wasPressedThisFrame == true)
+                UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.buildIndex);
+            return;
+        }
         if (movement.SelectingClass)
             UpdateClassMenu();
         else if (menuKey.WasPressedThisFrame())
@@ -87,7 +95,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         }
         else if (movement.HasGameplayControl)
         {
-            if (activeKit?.character == roster[3].character)
+            if (activeKit != null)
                 salvage.Update(activeKit.rifle);
             if (rifleKey.WasPressedThisFrame())
                 Equip(0);
@@ -133,7 +141,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         appearanceSlot = -1;
         portrait.Show(index);
         ShowArmory();
-        if (index == 3) portrait.ShowRam(index, salvage.Count);
+        portrait.ShowRam(index, salvage.Count);
     }
 
     private void UpdateClassMenu()
@@ -189,6 +197,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
             knife = ArmoryChoice(2) == 0 ? grunt.knife : trooper.knife
         };
         ShowKit(activeKit, true);
+        salvage.BindRack(activeKit.character.GetComponent<OperatorUniform>());
         activeKit.rifle.SetReloadGloveColor(selected == 2 ? DocGloves.Purple : null);
         slot = 0;
         movement.SetClassSelection(false);
@@ -262,8 +271,16 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
             return;
         }
 
+        if (movement.Health == 0)
+        {
+            var message = new GUIStyle(description) { alignment = TextAnchor.MiddleCenter, fontSize = 23 };
+            Paint(new Rect(0,0,Screen.width,Screen.height), new Color(0.075f,0.024f,0.026f,.71f));
+            Text(new Rect(0,Screen.height*.37f,Screen.width,96), "Operator down  ·  Press Enter to restart", message, Color.white);
+            return;
+        }
         if (!movement.HasGameplayControl || activeKit == null)
             return;
+        DrawWaveHud();
 
         float x = Mathf.Floor(Screen.width / 2f);
         float y = Mathf.Floor(Screen.height / 2f);
@@ -271,7 +288,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         Paint(new Rect(x + 4, y, 4, 1), Color.white);
         Paint(new Rect(x, y - 7, 1, 4), Color.white);
         Paint(new Rect(x, y + 4, 1, 4), Color.white);
-        if (activeKit?.character == roster[3].character)
+        if (activeKit != null)
         {
             interaction ??= new GUIStyle(description) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
             var balance = new Rect(28, Screen.height - 73, 220, 43);
@@ -293,6 +310,29 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
             string count = activeKit.rifle.IsReloading ? "Reloading" : $"{activeKit.rifle.LoadedRounds} / {activeKit.rifle.ReserveRounds}";
             GUI.Label(label, count, ammo);
         }
+    }
+
+    private void DrawWaveHud()
+    {
+        interaction ??= new GUIStyle(description) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
+        var healthBar = new Rect(28, Screen.height - 115, 220, 30);
+        Paint(healthBar, new Color(.04f,.055f,.06f,.89f));
+        Paint(new Rect(healthBar.x, healthBar.yMax - 3, healthBar.width * movement.Health / 100f, 3),
+            movement.Health > 35 ? Accent : new Color(.95f,.26f,.18f));
+        Text(healthBar, $"{movement.Health} HEALTH", interaction, Color.white);
+        if (!waves) return;
+        var bar = new Rect(Screen.width / 2f - 150, 24, 300, 43);
+        Paint(bar, new Color(.04f,.055f,.06f,.9f));
+        if (waves.Wave == 0)
+        {
+            Text(bar, "WAVE 1   ·   Reach the street", interaction, Color.white);
+            return;
+        }
+        int defeated = waves.WaveSize - waves.Remaining;
+        string status = waves.Remaining == 0 ? (waves.Wave == waves.WaveCount ? "All waves cleared" : "Wave cleared") :
+            $"WAVE {waves.Wave} / {waves.WaveCount}   ·   {defeated} / {waves.WaveSize} defeated";
+        Text(bar, status, interaction, Color.white);
+        Paint(new Rect(bar.x + 10, bar.yMax - 8, (bar.width - 20) * ((float)defeated / Mathf.Max(1, waves.WaveSize)), 3), Accent);
     }
 
     private static void Text(Rect area, string content, GUIStyle style, Color color)

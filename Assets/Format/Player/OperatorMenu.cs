@@ -24,10 +24,11 @@ public sealed partial class PlayerClassSelect
     private Texture2D screenFade;
     private Texture2D[] slotIcons;
     private Transform[] modelSources;
-    private static readonly string[] BodyOptions = { "Class default", "Scavenger v9", "Trooper v9", "Original frame" };
+    private static readonly string[] BodyOptions = { "Slim field operator", "Slim tactical operator" };
     private static readonly int[] ClassSeeds = { 7, 11, 13, 23, 37, 47 };
-    private static string BodyKey(int index) => $"FORMAT.body.{index}";
-    private int BodyChoice => Mathf.Clamp(PlayerPrefs.GetInt(BodyKey(selected)), 0, BodyOptions.Length - 1);
+    private static string BodyKey(int index) => $"FORMAT.slimBody.{index}";
+    private static int GetBody(int index) => Mathf.Clamp(PlayerPrefs.GetInt(BodyKey(index), index == 1 ? 1 : 0), 0, 1);
+    private int BodyChoice => GetBody(selected);
 
     private void StoreBodySources()
     {
@@ -48,8 +49,7 @@ public sealed partial class PlayerClassSelect
         var source = modelSources[selected == 1 || selected == 3 || selected == 5 ? 1 : 0].gameObject;
         GameObject previous = roster[selected].character;
         roster[selected].character = Operator(source, ClassNames[selected], ClassSeeds[selected], choice);
-        if (selected == 3)
-            salvage.BindRack(roster[selected].character.GetComponent<OperatorUniform>());
+        salvage.BindRack(roster[selected].character.GetComponent<OperatorUniform>());
         previous.SetActive(false);
         Destroy(previous);
     }

@@ -254,11 +254,14 @@ public sealed partial class LondonLineArt
         Slab(sidewalk,8,32,-49,-32);
         Slab(sidewalk,2,8,-66,-32);
         Slab(sidewalk,8,12,-58.4f,-56);
-        SolidBlock(brickwork,1,6.7f,-45,2,13.4f,26);
-        SolidBlock(brickwork,17,6.2f,-28,34,12.4f,8);
+        // The ticket hall roof sits above street datum under the courtyard block.
+        // Preserve the roofline but start overlapping building masses above it.
+        const float hallClearance = 5.86f;
+        SolidBlock(brickwork,1,6.7f,-48.65f,2,13.4f,18.7f);
+        SolidBlock(brickwork,1,(13.4f+hallClearance)/2,-35.65f,2,13.4f-hallClearance,7.3f);
+        SolidBlock(brickwork,17,(12.4f+hallClearance)/2,-28,34,12.4f-hallClearance,8);
         SolidBlock(brickwork,22,6.2f,-62.4f,28,12.4f,8);
         SolidBlock(brickwork,58,6.2f,-62,44,12.4f,8);
-        SolidBlock(brickwork,31,6.2f,-28,4,12.4f,8);
         var hall = street.parent;
         street.Find("Thurloe Square west houses").gameObject.SetActive(false);
         foreach (Transform part in street)
