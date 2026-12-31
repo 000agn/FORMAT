@@ -11,7 +11,7 @@ internal sealed class RobotComparisonDisplay : MonoBehaviour
     private Vector3 anchor;
     private float phase;
 
-    internal static void Place(Transform street, Action<Object> own)
+    internal static void Build(Transform street, Transform templates, Action<Object> own)
     {
         TextAsset asset = Resources.Load<TextAsset>("ComparisonFleet");
         using Stream stream = asset != null ? new MemoryStream(asset.bytes) :
@@ -20,7 +20,6 @@ internal sealed class RobotComparisonDisplay : MonoBehaviour
             return;
 
         using var reader = new BinaryReader(stream);
-        float[] columns = { -4.8f, -2.4f, 0f, 2.4f, 4.8f };
         int displayed = 0;
         int units = reader.ReadInt32();
         for (int index = 0; index < units; index++)
@@ -33,12 +32,10 @@ internal sealed class RobotComparisonDisplay : MonoBehaviour
             }
 
             Transform display = new GameObject(name + " comparison model").transform;
-            display.SetParent(street, false);
             bool landed = name == "Dropship";
-            display.SetLocalPositionAndRotation(
-                landed ? new Vector3(12.1f, 0f, 75.8f) : new Vector3(columns[displayed], 2.8f, 75f),
-                Quaternion.Euler(0, landed ? 152f : 180f, 0));
-
+            display.SetParent(landed ? street : templates, false);
+            if (landed)
+                display.SetLocalPositionAndRotation(new Vector3(12.1f, 0f, 75.8f), Quaternion.Euler(0, 152f, 0));
             int groups = reader.ReadInt32();
             float bottom = float.PositiveInfinity;
             for (int section = 0; section < groups; section++)
@@ -83,10 +80,10 @@ internal sealed class RobotComparisonDisplay : MonoBehaviour
                 continue;
             }
             var hover = display.gameObject.AddComponent<RobotComparisonDisplay>();
-            hover.anchor = display.localPosition;
+            hover.anchor = Vector3.up * 2.8f;
             hover.phase = displayed++ * 1.4f;
         }
-        Debug.Log("Cromwell Place hovering drones spawned: " + displayed);
+        Debug.Log("Wave drone models loaded: " + displayed);
     }
 
     private static void SkipModel(BinaryReader reader)
