@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 [DefaultExecutionOrder(30)]
-public sealed class PlayerClassSelect : MonoBehaviour
+public sealed partial class PlayerClassSelect : MonoBehaviour
 {
     [Serializable]
     public sealed class Kit
@@ -34,13 +34,13 @@ public sealed class PlayerClassSelect : MonoBehaviour
     private Kit[] roster;
     private LoadoutPortrait portrait;
     private EquipmentPortraits equipmentPortraits;
-    private GUIStyle eyebrow;
     private GUIStyle heading;
     private static readonly Color Accent = new(0.95f, 0.67f, 0.36f);
     private static readonly Color Muted = new(0.80f, 0.88f, 0.89f);
     private static readonly string[] ClassNames = { "Grunt", "Trooper", "Doc", "Scavenger", "Wrecker", "Patch" };
     private GUIStyle description;
     private GUIStyle ammo;
+    private bool customize;
 
     private void Start()
     {
@@ -53,14 +53,16 @@ public sealed class PlayerClassSelect : MonoBehaviour
         menuKey = movement.FindGameplayAction("ClassMenu");
         ShowKit(grunt, false);
         ShowKit(trooper, false);
-        GameObject doc = Operator(grunt.character, "Doc", 13);
+        StoreBodySources();
+        GameObject doc = Operator(grunt.character, "Doc", 13, PlayerPrefs.GetInt(BodyKey(2)));
 
-        GameObject scavenger = Operator(trooper.character, "Scavenger", 23);
-        GameObject wrecker = Operator(grunt.character, "Wrecker", 37);
-        GameObject patch = Operator(trooper.character, "Patch", 47);
-        Uniform(grunt.character, 7);
-        Uniform(trooper.character, 11);
+        GameObject scavenger = Operator(trooper.character, "Scavenger", 23, PlayerPrefs.GetInt(BodyKey(3)));
+        GameObject wrecker = Operator(grunt.character, "Wrecker", 37, PlayerPrefs.GetInt(BodyKey(4)));
+        GameObject patch = Operator(trooper.character, "Patch", 47, PlayerPrefs.GetInt(BodyKey(5)));
+        Uniform(grunt.character, 7, PlayerPrefs.GetInt(BodyKey(0)));
+        Uniform(trooper.character, 11, PlayerPrefs.GetInt(BodyKey(1)));
         roster = new[] { grunt, trooper, DefaultKit(doc), DefaultKit(scavenger), DefaultKit(wrecker), DefaultKit(patch) };
+        LoadArmoryChoices();
         portrait = new LoadoutPortrait(Array.ConvertAll(roster, kit => kit.character));
         equipmentPortraits = new EquipmentPortraits(grunt, trooper);
         grunt.rifle.UseRiggedGlove();
@@ -78,7 +80,7 @@ public sealed class PlayerClassSelect : MonoBehaviour
             Equip(0);
             ShowKit(activeKit, false);
             movement.SetClassSelection(true);
-            SelectClass(Array.IndexOf(roster, activeKit));
+            SelectClass(Array.FindIndex(roster, entry => entry.character == activeKit.character));
         }
         else if (movement.HasGameplayControl)
         {
@@ -114,17 +116,23 @@ public sealed class PlayerClassSelect : MonoBehaviour
     {
         portrait?.Dispose();
         equipmentPortraits?.Dispose();
+        if (screenFade != null) Destroy(screenFade);
+        if (slotIcons != null) foreach (var icon in slotIcons) Destroy(icon);
     }
 
     private void SelectClass(int index)
     {
+        if (selected != index)
+            portrait.Refresh(selected, roster[selected].character);
         selected = index;
+        appearanceSlot = -1;
         portrait.Show(index);
-        equipmentPortraits.Show(roster[index] == trooper);
+        ShowArmory();
     }
 
     private void UpdateClassMenu()
     {
+        portrait.UpdateFragments(Time.unscaledDeltaTime);
         var keys = Keyboard.current;
         if (keys != null)
         {
@@ -145,17 +153,7 @@ public sealed class PlayerClassSelect : MonoBehaviour
             SelectClass((selected + 1) % roster.Length);
 
         bool confirm = keys?.enterKey.wasPressedThisFrame == true || keys?.numpadEnterKey.wasPressedThisFrame == true;
-        if (Mouse.current?.leftButton.wasPressedThisFrame == true)
-        {
-            Vector2 point = Mouse.current.position.ReadValue();
-            point = new Vector2(point.x, Screen.height - point.y) / MenuScale;
-            for (int i = 0; i < ClassNames.Length; i++)
-            {
-                if (ClassRow(i).Contains(point))
-                    SelectClass(i);
-            }
-            confirm |= DeployButton.Contains(point);
-        }
+        confirm |= UpdateMenuPointer();
 
         if (keys != null)
         {
@@ -171,11 +169,21 @@ public sealed class PlayerClassSelect : MonoBehaviour
 
     private void Choose(Kit kit)
     {
+        PlayerPrefs.Save();
+        customize = false;
+        appearanceSlot = -1;
+        portrait.Refresh(selected, kit.character);
         portrait.Hide();
         equipmentPortraits.Hide();
-        activeKit = kit;
-        ShowKit(kit, true);
-        kit.rifle.SetReloadGloveColor(selected == 2 ? DocGloves.Purple : null);
+        activeKit = new Kit
+        {
+            character = kit.character,
+            rifle = ArmoryChoice(0) == 0 ? grunt.rifle : trooper.rifle,
+            utility = ArmoryChoice(1) == 0 ? grunt.utility : trooper.utility,
+            knife = ArmoryChoice(2) == 0 ? grunt.knife : trooper.knife
+        };
+        ShowKit(activeKit, true);
+        activeKit.rifle.SetReloadGloveColor(selected == 2 ? DocGloves.Purple : null);
         slot = 0;
         movement.SetClassSelection(false);
     }
@@ -188,17 +196,17 @@ public sealed class PlayerClassSelect : MonoBehaviour
         knife = grunt.knife
     };
 
-    private static GameObject Operator(GameObject source, string name, int seed)
+    private static GameObject Operator(GameObject source, string name, int seed, int body)
     {
         GameObject model = Instantiate(source, source.transform.parent, false);
         model.name = name;
-        Uniform(model, seed);
+        Uniform(model, seed, body);
         return model;
     }
 
-    private static void Uniform(GameObject model, int seed)
+    private static void Uniform(GameObject model, int seed, int body)
     {
-        model.AddComponent<OperatorUniform>().Apply(seed);
+        model.AddComponent<OperatorUniform>().Apply(seed, body);
     }
     private static void ShowKit(Kit kit, bool visible)
     {
@@ -234,8 +242,6 @@ public sealed class PlayerClassSelect : MonoBehaviour
     private static float MenuScale => Mathf.Min(Screen.width / 1200f, Screen.height / 680f);
     private static float MenuWidth => Screen.width / MenuScale;
     private static float MenuHeight => Screen.height / MenuScale;
-    private static Rect ClassRow(int index) => new(54, 167 + index * 44, 238, 39);
-    private static Rect DeployButton => new(MenuWidth - 330, MenuHeight - 105, 276, 48);
     private void OnGUI()
     {
         if (Event.current.type != EventType.Repaint)
@@ -269,68 +275,6 @@ public sealed class PlayerClassSelect : MonoBehaviour
         }
     }
 
-    private void DrawMenu()
-    {
-        eyebrow ??= new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold };
-        Matrix4x4 old = GUI.matrix;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(MenuScale, MenuScale, 1));
-
-        float right = MenuWidth - 330;
-        float previewX = 310;
-        float previewWidth = right - previewX - 22;
-        bool usesTrooperKit = roster[selected] == trooper;
-        string outfit = selected switch
-        {
-            1 => "Mid-range specialist",
-            2 => "Combat medic · purple gloves",
-            3 => "Salvage runner · denim and field shirt",
-            4 => "Demolition specialist · black armour",
-            5 => "Field technician · electronics pack",
-            _ => "Close-range assault"
-        };
-        Rect preview = new(previewX, 106, previewWidth, MenuHeight - 198);
-        Paint(new Rect(0, 0, MenuWidth, MenuHeight), new Color(0.043f, 0.063f, 0.068f));
-        Paint(new Rect(54, 81, MenuWidth - 108, 1), new Color(0.22f, 0.31f, 0.32f));
-        Text(new Rect(54, 28, 190, 34), "FORMAT", heading, Accent);
-        Text(new Rect(MenuWidth - 245, 34, 191, 26), "LONDON LINE", eyebrow, Muted);
-        Paint(preview, new Color(0.087f, 0.125f, 0.125f));
-        GUI.DrawTexture(preview, portrait.Texture, ScaleMode.ScaleToFit);
-        Text(new Rect(preview.center.x - 61, preview.yMax + 7, 180, 25), "Q / E  Rotate", description, Muted);
-
-        Text(new Rect(54, 107, 242, 60), "Choose operator", heading, Color.white);
-        for (int i = 0; i < ClassNames.Length; i++)
-        {
-            Rect row = ClassRow(i);
-            bool current = selected == i;
-            Paint(row, current ? new Color(0.24f, 0.23f, 0.18f) : new Color(0.09f, 0.133f, 0.139f));
-            if (current)
-                Paint(new Rect(row.x, row.y, 4, row.height), Accent);
-            Text(new Rect(row.x + 15, row.y + 7, 22, 26), (i + 1).ToString(), eyebrow, current ? Accent : Muted);
-            Text(new Rect(row.x + 44, row.y + 4, row.width - 55, 39), ClassNames[i], description, Color.white);
-        }
-        Text(new Rect(54, 453, 239, 62), outfit, description, Muted);
-        Text(new Rect(54, MenuHeight - 90, 250, 25), "↑ / ↓  Browse    ·    1–6  Select", description, Muted);
-
-        Text(new Rect(right, 111, 276, 23), usesTrooperKit ? "TROOPER KIT" : "STANDARD KIT", eyebrow, Accent);
-        Text(new Rect(right, 136, 276, 61), ClassNames[selected], heading, Color.white);
-        Equipment(right, 188, "PRIMARY", 0);
-        Equipment(right, 307, "UTILITY", 1);
-        Equipment(right, 426, "MELEE", 2);
-        Rect deploy = DeployButton;
-        Paint(deploy, Accent);
-        Text(new Rect(deploy.x + 13, deploy.y + 7, 156, 32), activeKit == null ? "Deploy" : "Confirm class", description, new Color(0.10f, 0.073f, 0.04f));
-        Text(new Rect(deploy.xMax - 70, deploy.y + 14, 62, 24), "ENTER", eyebrow, new Color(0.10f, 0.073f, 0.04f));
-        GUI.matrix = old;
-    }
-
-    private void Equipment(float x, float y, string category, int index)
-    {
-        var tile = new Rect(x, y, 276, 105);
-        Paint(tile, new Color(0.11f, 0.16f, 0.17f));
-        GUI.DrawTexture(new Rect(x + 1, y + 21, 274, 83), equipmentPortraits[index], ScaleMode.ScaleToFit);
-        Text(new Rect(x + 10, y + 3, 193, 20), category, eyebrow, Muted);
-        Text(new Rect(x + 249, y + 3, 23, 20), (index + 1).ToString(), eyebrow, Accent);
-    }
     private static void Text(Rect area, string content, GUIStyle style, Color color)
     {
         Color previous = GUI.contentColor;

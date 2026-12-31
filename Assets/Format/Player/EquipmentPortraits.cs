@@ -43,11 +43,16 @@ internal sealed class EquipmentPortraits : IDisposable
 
     public RenderTexture this[int index] => textures[index];
 
-    public void Show(bool usesTrooperKit)
+    public void Show(int primary, int utility, int melee)
     {
         stage.SetActive(true);
-        kits[0].SetActive(!usesTrooperKit);
-        kits[1].SetActive(usesTrooperKit);
+        for (int kit = 0; kit < kits.Length; kit++)
+        {
+            kits[kit].SetActive(true);
+            kits[kit].transform.GetChild(0).gameObject.SetActive(primary == kit);
+            kits[kit].transform.GetChild(1).gameObject.SetActive(utility == kit);
+            kits[kit].transform.GetChild(2).gameObject.SetActive(melee == kit);
+        }
     }
 
     public void Hide() => stage.SetActive(false);

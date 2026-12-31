@@ -14,6 +14,7 @@ internal sealed class OperatorUniform : MonoBehaviour
     private Transform upperBody;
     private Renderer[] bodyRenderers;
     private readonly RifleArm[] arms = new RifleArm[2];
+    internal OperatorCustomization Customization { get; private set; }
 
     internal void PosePlayer(GruntRifle rifle, Transform heldItem)
     {
@@ -121,7 +122,7 @@ internal sealed class OperatorUniform : MonoBehaviour
         return color;
     }
 
-    public void Apply(int seed)
+    public void Apply(int seed, int body = 0)
     {
         var rig = GetComponentInChildren<Animator>(true);
         var skins = GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -269,13 +270,10 @@ internal sealed class OperatorUniform : MonoBehaviour
                 Part(bat,"Wire wrap",tube,hard,new(0,89+wrap*37,0),new(59,9,59),new(0,0,14));
         }
 
-        var scavengerSockets = seed == 23 ? new Transform[15] : null;
-        if (scavengerSockets != null)
-        {
-            scavengerSockets[0] = hips;
-            scavengerSockets[1] = torso;
-            scavengerSockets[2] = head;
-        }
+        var sockets = new Transform[15];
+        sockets[0] = hips;
+        sockets[1] = torso;
+        sockets[2] = head;
         foreach (int s in new[]{-1,1})
         {
             Part(vest,"Shoulder strap",block,web,new(s*113,160,95),new(57,181,57),new(-34,0,s*9));
@@ -304,16 +302,13 @@ internal sealed class OperatorUniform : MonoBehaviour
             var thigh = Socket(Joint(s<0?Bone.LeftUpperLeg:Bone.RightUpperLeg),"Thigh");
             var shin = Socket(Joint(s<0?Bone.LeftLowerLeg:Bone.RightLowerLeg),"Shin");
             var boot = Socket(Joint(s<0?Bone.LeftFoot:Bone.RightFoot),"Boot");
-            if (scavengerSockets != null)
-            {
-                int sideIndex = s < 0 ? 0 : 1;
-                scavengerSockets[3 + sideIndex] = upper;
-                scavengerSockets[5 + sideIndex] = lower;
-                scavengerSockets[7 + sideIndex] = hand;
-                scavengerSockets[9 + sideIndex] = thigh;
-                scavengerSockets[11 + sideIndex] = shin;
-                scavengerSockets[13 + sideIndex] = boot;
-            }
+            int sideIndex = s < 0 ? 0 : 1;
+            sockets[3 + sideIndex] = upper;
+            sockets[5 + sideIndex] = lower;
+            sockets[7 + sideIndex] = hand;
+            sockets[9 + sideIndex] = thigh;
+            sockets[11 + sideIndex] = shin;
+            sockets[13 + sideIndex] = boot;
             Part(thigh,"Trouser",cloth,legs,new(s*7,-177,0),new(201,496,225));
             Part(thigh,"Thigh strap",tube,trim,new(s*9,-203,0),new(206,33,228));
             Bag(thigh,"Drop pouch",new(s*113,-217,13),new(138,169,83),s*73);
@@ -326,8 +321,38 @@ internal sealed class OperatorUniform : MonoBehaviour
             Part(boot,"Toe",shell,leather,new(0,-126,48),new(160,117,279));
             Part(boot,"Sole",block,rubber,new(0,-175,48),new(151,39,267));
         }
-        if (scavengerSockets != null)
-            ScavengerModel.Apply(scavengerSockets, template, owned);
+        Transform Accessory(Transform parent, string name) => Mount(parent, "Accessory " + name, default);
+        var gaiter = Accessory(head, "Gaiter");
+        Part(gaiter, "Black fabric", shell, rubber, new(0,67,85), new(177,106,88));
+        var faceWrap = Accessory(head, "Wrap");
+        Part(faceWrap, "Olive fabric", cloth, Dye("Olive wrap", Tint("555f40")), new(0,66,82), new(184,111,96));
+        Transform Goggles(string name, Material glass)
+        {
+            var group = Accessory(head, name);
+            Part(group, "Frame", block, rubber, new(0,129,121), new(175,43,23));
+            foreach (int side in new[]{-1, 1})
+                Part(group, "Lens", block, glass, new(side*40,129,137), new(67,30,14));
+            return group;
+        }
+        var amber = Goggles("Amber goggles", Dye("Amber lens", Tint("ba7a23"), .44f));
+        var smoke = Goggles("Smoke goggles", Dye("Smoke lens", Tint("384654"), .55f));
+        var headset = Accessory(head, "Headset");
+        foreach (int side in new[]{-1, 1})
+            Part(headset, "Ear cup", shell, hard, new(side*109,111,-8), new(45,76,68));
+        Part(headset, "Microphone", block, rubber, new(86,77,69), new(13,15,116), new(0,-24,0));
+        var utilityBelt = Accessory(hips, "Utility belt");
+        Part(utilityBelt, "Web belt", tube, hard, new(0,39,0), new(398,54,275));
+        Part(utilityBelt, "Tool pouch", block, trim, new(-181,0,10), new(87,116,106));
+        var medicBelt = Accessory(hips, "Medic belt");
+        Part(medicBelt, "Web belt", tube, trim, new(0,39,0), new(398,54,275));
+        Part(medicBelt, "Medical pouch", block, accent, new(166,0,73), new(104,108,71));
+        var watch = Accessory(sockets[5], "Field watch");
+        Part(watch, "Band", tube, rubber, new(-207,0,0), new(123,36,126), new(0,0,-90));
+        Part(watch, "Dial", tube, hard, new(-206,65,0), new(47,18,47));
+        var band = Accessory(sockets[5], "Signal band");
+        Part(band, "Signal tape", tube, accent, new(-208,0,0), new(130,42,135), new(0,0,-90));
+        Customization = new OperatorCustomization(seed, body, sockets, vest, pack, template, owned,
+            new[] { new[]{gaiter,faceWrap}, new[]{amber,smoke}, new[]{headset}, new[]{utilityBelt,medicBelt}, new[]{watch,band} });
         torso.localScale = Vector3.Scale(torso.localScale, new Vector3(.84f, 1f, .79f));
         hips.localScale = Vector3.Scale(hips.localScale, new Vector3(.91f, 1f, .90f));
         // Retain the original skinned assets as a fallback and animation source.
