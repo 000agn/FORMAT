@@ -33,6 +33,8 @@ public sealed class PlayerClassSelect : MonoBehaviour
     private int selected;
     private Kit[] roster;
     private LoadoutPortrait portrait;
+    private RamSalvage salvage;
+    private GUIStyle interaction;
     private EquipmentPortraits equipmentPortraits;
     private GUIStyle eyebrow;
     private GUIStyle heading;
@@ -61,6 +63,7 @@ public sealed class PlayerClassSelect : MonoBehaviour
         Uniform(grunt.character, 7);
         Uniform(trooper.character, 11);
         roster = new[] { grunt, trooper, DefaultKit(doc), DefaultKit(scavenger), DefaultKit(wrecker), DefaultKit(patch) };
+        salvage = new RamSalvage(movement, view, scavenger.GetComponent<OperatorUniform>());
         portrait = new LoadoutPortrait(Array.ConvertAll(roster, kit => kit.character));
         equipmentPortraits = new EquipmentPortraits(grunt, trooper);
         grunt.rifle.UseRiggedGlove();
@@ -82,6 +85,8 @@ public sealed class PlayerClassSelect : MonoBehaviour
         }
         else if (movement.HasGameplayControl)
         {
+            if (activeKit == roster[3])
+                salvage.Update(activeKit.rifle);
             if (rifleKey.WasPressedThisFrame())
                 Equip(0);
             else if (utilityKey.WasPressedThisFrame())
@@ -120,6 +125,8 @@ public sealed class PlayerClassSelect : MonoBehaviour
     {
         selected = index;
         portrait.Show(index);
+        if (index == 3)
+            portrait.ShowRam(index, salvage.Count);
         equipmentPortraits.Show(roster[index] == trooper);
     }
 
@@ -259,6 +266,20 @@ public sealed class PlayerClassSelect : MonoBehaviour
         Paint(new Rect(x + 4, y, 4, 1), Color.white);
         Paint(new Rect(x, y - 7, 1, 4), Color.white);
         Paint(new Rect(x, y + 4, 1, 4), Color.white);
+        if (activeKit == roster[3])
+        {
+            interaction ??= new GUIStyle(description) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            var balance = new Rect(28, Screen.height - 73, 220, 43);
+            Paint(balance, new Color(0.045f, 0.06f, 0.07f, 0.73f));
+            Text(balance, salvage.Balance, interaction, Accent);
+            if (!string.IsNullOrEmpty(salvage.Prompt))
+            {
+                float width = interaction.CalcSize(new GUIContent(salvage.Prompt)).x + 32;
+                var prompt = new Rect(x - width / 2, y + 32, width, 36);
+                Paint(prompt, new Color(0.045f, 0.06f, 0.07f, 0.88f));
+                Text(prompt, salvage.Prompt, interaction, Color.white);
+            }
+        }
         if (slot == 0)
         {
             var panel = new Rect(Screen.width - 173, Screen.height - 73, 145, 43);
@@ -283,7 +304,7 @@ public sealed class PlayerClassSelect : MonoBehaviour
         {
             1 => "Mid-range specialist",
             2 => "Combat medic · purple gloves",
-            3 => "Salvage runner · denim and field shirt",
+            3 => "Collect RAM with E. Trade it or upgrade your rifle at the Safe House.",
             4 => "Demolition specialist · black armour",
             5 => "Field technician · electronics pack",
             _ => "Close-range assault"

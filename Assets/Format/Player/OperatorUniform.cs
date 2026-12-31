@@ -13,6 +13,7 @@ internal sealed class OperatorUniform : MonoBehaviour
     private Transform headAssembly;
     private Transform upperBody;
     private Renderer[] bodyRenderers;
+    internal GameObject[] RamSlots { get; private set; }
     private readonly RifleArm[] arms = new RifleArm[2];
 
     internal void PosePlayer(GruntRifle rifle, Transform heldItem)
@@ -327,7 +328,23 @@ internal sealed class OperatorUniform : MonoBehaviour
             Part(boot,"Sole",block,rubber,new(0,-175,48),new(151,39,267));
         }
         if (scavengerSockets != null)
+        {
             ScavengerModel.Apply(scavengerSockets, template, owned);
+            var rack = Mount(torso, "RAM rack", new(0, -30, -240));
+            Part(rack, "Rack plate", block, hard, default, new(240, 282, 34));
+            var board = Dye("RAM board", Tint("38bf8f"));
+            RamSlots = new GameObject[RamSalvage.Capacity];
+            for (int i = 0; i < RamSlots.Length; i++)
+            {
+                var module = Mount(rack, "RAM module", new(0, 105 - i * 42, -22));
+                Part(module, "Board", block, board, default, new(188, 33, 9));
+                Part(module, "Contacts", block, lens, new(0, -13, -6), new(180, 6, 4));
+                for (int chip = 0; chip < 4; chip++)
+                    Part(module, "Chip", block, rubber, new(-63 + chip * 42, 3, -7), new(30, 17, 6));
+                RamSlots[i] = module.gameObject;
+                module.gameObject.SetActive(false);
+            }
+        }
         torso.localScale = Vector3.Scale(torso.localScale, new Vector3(.84f, 1f, .79f));
         hips.localScale = Vector3.Scale(hips.localScale, new Vector3(.91f, 1f, .90f));
         // Retain the original skinned assets as a fallback and animation source.

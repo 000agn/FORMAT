@@ -31,6 +31,12 @@ public sealed class GruntRifle : MonoBehaviour
     public int LoadedRounds => loadedRounds;
     public int ReserveRounds => reserveRounds;
     public bool IsReloading => reloading;
+    internal bool ExtendedMagazine { get; set; }
+    internal bool FastReload { get; set; }
+    internal int MagazineSize => settings.magazineSize + (ExtendedMagazine ? 10 : 0);
+    private float reloadDuration;
+
+    internal void SupplyAmmo(int rounds) => reserveRounds += rounds;
 
     public void SetReloadGloveColor(Color? color)
     {
@@ -126,7 +132,7 @@ public sealed class GruntRifle : MonoBehaviour
 
         if (reloading && now >= reloadEndsAt)
         {
-            int roundsTransferred = Mathf.Min(settings.magazineSize - loadedRounds, reserveRounds);
+            int roundsTransferred = Mathf.Min(MagazineSize - loadedRounds, reserveRounds);
             loadedRounds += roundsTransferred;
             reserveRounds -= roundsTransferred;
             reloading = false;
@@ -144,11 +150,12 @@ public sealed class GruntRifle : MonoBehaviour
 
         if (equipped && player.HasGameplayControl && !player.IsSprinting && !reloading)
         {
-            if (reload.WasPressedThisFrame() && reserveRounds > 0 && loadedRounds < settings.magazineSize)
+            if (reload.WasPressedThisFrame() && reserveRounds > 0 && loadedRounds < MagazineSize)
             {
                 burstRemaining = 0;
                 reloading = true;
-                reloadEndsAt = now + settings.reloadSeconds;
+                reloadDuration = settings.reloadSeconds * (FastReload ? .75f : 1f);
+                reloadEndsAt = now + reloadDuration;
             }
             else if (loadedRounds > 0 && now >= nextShotAt)
             {
@@ -168,7 +175,7 @@ public sealed class GruntRifle : MonoBehaviour
 
         modelOffset = Mathf.MoveTowards(modelOffset, 0f, 0.45f * Time.deltaTime);
         sprintBlend = Mathf.MoveTowards(sprintBlend, player.IsSprinting ? 1f : 0f, 6f * Time.deltaTime);
-        float phase = reloading ? Mathf.Clamp01(1f - (reloadEndsAt - now) / settings.reloadSeconds) : 0f;
+        float phase = reloading ? Mathf.Clamp01(1f - (reloadEndsAt - now) / reloadDuration) : 0f;
         float reloadPose = Ease(phase, 0f, .19f) * (1f - Ease(phase, .78f, 1f));
         float sprintPose = Mathf.SmoothStep(0, 1, sprintBlend) * (1f - reloadPose);
         float seatKick = Ease(phase, .62f, .67f) * (1f - Ease(phase, .67f, .77f));
