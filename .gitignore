@@ -18,3 +18,15 @@
 
 .DS_Store
 Thumbs.db
+
+# Local Unity Asset Store packages
+/Assets/Kinemation/
+/Assets/Kinemation.meta
+/Assets/MoCapCentral/
+/Assets/MoCapCentral.meta
+/Assets/Same Gev Dudios/
+/Assets/Same Gev Dudios.meta
+/Assets/Low Poly Weapon Series V 1/
+/Assets/Low Poly Weapon Series V 1.meta
+/Assets/Format/Resources/LocalStore/
+/Assets/Format/Resources/LocalStore.meta

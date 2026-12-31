@@ -31,13 +31,18 @@ public sealed class GruntController : MonoBehaviour
     public bool IsSprinting { get; private set; }
     public bool SelectingClass { get; private set; }
     public int Health { get; private set; } = 100;
+    internal float LastDamage => lastRobotHit;
+    internal float MoveSpeed => horizontalVelocity.magnitude;
+    internal void Heal(int amount) => Health = Mathf.Min(100, Health + amount);
     private float lastRobotHit = float.NegativeInfinity;
 
-    internal void TakeRobotDamage(int amount)
+    internal void TakeRobotDamage(int amount, bool projectile = false)
     {
         if (SelectingClass || Health <= 0 || Time.time - lastRobotHit < .45f)
             return;
         lastRobotHit = Time.time;
+        if (projectile) CombatAudio.Play(CombatAudio.Cue.IncomingImpact, .47f);
+        CombatAudio.Play(CombatAudio.Cue.Hurt, .52f);
         Health = Mathf.Max(0, Health - amount);
         if (Health == 0)
         {

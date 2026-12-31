@@ -7,12 +7,12 @@ internal sealed class EquipmentPortraits : IDisposable
 {
     private readonly GameObject stage = new("Equipment portrait stage");
     private readonly GameObject[] kits = new GameObject[2];
-    private readonly RenderTexture[] textures = new RenderTexture[3];
+    private readonly RenderTexture[] textures = new RenderTexture[4];
 
-    public EquipmentPortraits(PlayerClassSelect.Kit standard, PlayerClassSelect.Kit trooper)
+    public EquipmentPortraits(PlayerClassSelect.Kit standard, PlayerClassSelect.Kit trooper, GameObject pistol)
     {
         stage.transform.position = new Vector3(0, -1020, 0);
-        kits[0] = BuildKit(standard);
+        kits[0] = BuildKit(standard, pistol);
         kits[1] = BuildKit(trooper);
         for (int i = 0; i < textures.Length; i++)
         {
@@ -67,13 +67,14 @@ internal sealed class EquipmentPortraits : IDisposable
         }
     }
 
-    private GameObject BuildKit(PlayerClassSelect.Kit kit)
+    private GameObject BuildKit(PlayerClassSelect.Kit kit, GameObject pistol = null)
     {
         var row = new GameObject("Equipment preview kit");
         row.transform.SetParent(stage.transform, false);
         AddProp(kit.rifle.PortraitModel, 0, new Vector3(0, 88, -6));
         AddProp(kit.utility.gameObject, 1, new Vector3(5, -18, 0));
         AddProp(kit.knife.gameObject, 2, new Vector3(0, 80, -12));
+        if (pistol) AddProp(pistol, 3, new Vector3(0, 88, -4));
         return row;
 
         void AddProp(GameObject source, int index, Vector3 rotation)

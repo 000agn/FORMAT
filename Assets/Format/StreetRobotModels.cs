@@ -96,14 +96,18 @@ internal sealed class StreetRobotModels
         var armR = BuildDroidArm(torso,  1);
 
         // Compact Carbine on right hand
-        var gun = Child(armR, "CompactCarbine", new Vector3(0.01f, -0.08f, 0.09f));
-        gun.localEulerAngles = new Vector3(7f, 2f, 0);
+        var gun = Child(torso, "CompactCarbine", new Vector3(.12f, .27f, .24f));
+        gun.localEulerAngles = new Vector3(6f, -12f, 0);
         Part("Receiver", UnitBox, GunMetal, gun, new Vector3(0, 0.01f, 0.05f), new Vector3(0.085f, 0.115f, 0.42f));
         Part("TopSight", UnitBox, GunDark, gun, new Vector3(0, 0.09f, 0.02f), new Vector3(0.05f, 0.045f, 0.18f));
         Part("Barrel", UnitBox, GunDark, gun, new Vector3(0, 0.01f, 0.44f), new Vector3(0.036f, 0.036f, 0.18f));
         Part("Foregrip", UnitBox, GunDark, gun, new Vector3(0, -0.095f, 0.26f), new Vector3(0.04f, 0.09f, 0.06f));
         Part("Stock", UnitBox, GunDark, gun, new Vector3(0, 0, -0.20f), new Vector3(0.05f, 0.09f, 0.14f));
 
+        Part("Grip", UnitBox, GunDark, gun, new Vector3(0,-.092f,-.09f), new Vector3(.046f,.09f,.05f));
+        Child(gun, "ShotOrigin", new Vector3(0,.01f,.53f));
+        BattleDroidDisplay.PoseArm(armR, gun.TransformPoint(new Vector3(0,-.092f,-.09f)), gun.forward);
+        BattleDroidDisplay.PoseArm(armL, gun.TransformPoint(new Vector3(0,-.095f,.21f)), gun.forward);
         BuildDroidLeg(hips, -1);
         BuildDroidLeg(hips,  1);
 

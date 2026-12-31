@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 internal sealed class RamSalvage
 {
-    internal const int Capacity = 6;
+    internal const int Capacity = 8;
     const int SalePrice = 10;
     const int MagazineCost = 3;
     const int ReloadCost = 2;
@@ -18,9 +18,12 @@ internal sealed class RamSalvage
     readonly Transform player;
     readonly RaycastHit[] obstacles = new RaycastHit[8];
     int credits;
+    internal float PickupTime { get; private set; } = float.NegativeInfinity;
     internal int Count { get; private set; }
     internal string Prompt { get; private set; }
-    internal string Balance => $"RAM  {Count}/{Capacity}     {credits} credits";
+    internal int Limit { get; set; } = 6;
+    internal string Balance => $"RAM  {Count}/{Limit}     {credits} credits";
+    internal bool NearStash => trader && (trader.position - player.position).sqrMagnitude < 9f * 9f;
 
     internal RamSalvage(GruntController movement, Camera camera, OperatorUniform scavenger)
     {
@@ -70,8 +73,9 @@ internal sealed class RamSalvage
             SetCount(Count);
     }
 
-    internal void Update(GruntRifle rifle)
+    internal void Update(GruntRifle rifle, int limit, int ammoSpace)
     {
+        Limit = limit;
         Prompt = null;
         if (interact == null || alternate == null || slots == null) return;
         float nearest = Reach;
@@ -90,12 +94,13 @@ internal sealed class RamSalvage
                 credits += Count * SalePrice;
                 SetCount(0);
             }
-            else if (secondary && credits >= SalePrice)
+            else if (secondary && credits >= SalePrice && ammoSpace >= 30)
             {
                 credits -= SalePrice;
                 rifle.SupplyAmmo(30);
             }
-            Prompt = $"[E] Sell all RAM · {SalePrice} credits each   [F] +30 reserve · {SalePrice} credits";
+            Prompt = ammoSpace < 30 ? "[E] Sell all RAM   ·   Need space for 30 rounds" :
+                $"[E] Sell all RAM · {SalePrice} credits each   [F] +30 reserve · {SalePrice} credits";
         }
         else if (target == bench)
         {
@@ -113,13 +118,15 @@ internal sealed class RamSalvage
             string reload = rifle.FastReload ? "Quick reload fitted" : $"[F] −25% reload time · {ReloadCost} RAM";
             Prompt = magazine + "   " + reload;
         }
-        else if (Count == Capacity)
+        else if (Count >= Limit)
             Prompt = "Pack full · Visit the Safe House";
         else if (primary)
         {
+            PickupTime = Time.time;
             pickups.Remove(target);
             Object.Destroy(target.gameObject);
             SetCount(Count + 1);
+            CombatAudio.Play(CombatAudio.Cue.Pickup, .25f);
         }
         else
             Prompt = "[E] Pick up RAM";

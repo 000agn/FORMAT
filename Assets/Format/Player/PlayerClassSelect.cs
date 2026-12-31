@@ -37,6 +37,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
     private LondonLineWaves waves;
     private GUIStyle interaction;
     private EquipmentPortraits equipmentPortraits;
+    private OperatorPistol pistol;
     private GUIStyle heading;
     private static readonly Color Accent = new(0.95f, 0.67f, 0.36f);
     private static readonly Color Muted = new(0.80f, 0.88f, 0.89f);
@@ -50,6 +51,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         baseFov = view.fieldOfView;
         zoomFov = 2f * Mathf.Atan(Mathf.Tan(baseFov * Mathf.Deg2Rad / 2f) / 1.17f) * Mathf.Rad2Deg;
         aim = movement.FindGameplayAction("Aim");
+        useTool = movement.FindGameplayAction("Fire");
         rifleKey = movement.FindGameplayAction("EquipRifle");
         utilityKey = movement.FindGameplayAction("EquipUtility");
         knifeKey = movement.FindGameplayAction("EquipKnife");
@@ -69,7 +71,11 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         salvage = new RamSalvage(movement, view, scavenger.GetComponent<OperatorUniform>());
         waves = FindAnyObjectByType<LondonLineWaves>();
         portrait = new LoadoutPortrait(Array.ConvertAll(roster, kit => kit.character));
-        equipmentPortraits = new EquipmentPortraits(grunt, trooper);
+
+        pistol = new OperatorPistol(view, movement, grunt.rifle.PortraitModel.GetComponentInChildren<MeshRenderer>(true).sharedMaterial);
+        grunt.rifle.UseCastleBravoModel("AR_W");
+        trooper.rifle.UseCastleBravoModel("AR_X");
+        equipmentPortraits = new EquipmentPortraits(grunt, trooper, pistol.Model.gameObject);
         grunt.rifle.UseRiggedGlove();
         trooper.rifle.UseRiggedGlove();
         SelectClass(0);
@@ -96,21 +102,26 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         else if (movement.HasGameplayControl)
         {
             if (activeKit != null)
-                salvage.Update(activeKit.rifle);
+                salvage.Update(activeKit.rifle, PackRamLimit, Mathf.Max(0, AmmoLimit - CarriedRounds));
             if (rifleKey.WasPressedThisFrame())
                 Equip(0);
             else if (utilityKey.WasPressedThisFrame())
-                Equip(1);
+                Equip(3);
             else if (knifeKey.WasPressedThisFrame())
                 Equip(2);
+            else if (Keyboard.current?.digit4Key.wasPressedThisFrame == true)
+                Equip(1);
+            if (slot == 3) pistol.Update(aim.IsPressed());
+            else UseHeldItem();
         }
 
-        bool zoom = movement.HasGameplayControl && activeKit != null && slot == 0 &&
+        bool zoom = movement.HasGameplayControl && activeKit != null && ((slot == 0 && !activeKit.rifle.IsReloading) ||
+            (slot == 3 && !pistol.IsReloading)) &&
             !movement.IsSprinting && aim.IsPressed();
         view.fieldOfView = Mathf.Lerp(view.fieldOfView, zoom ? zoomFov : baseFov,
             1f - Mathf.Exp(-15f * Time.deltaTime));
 
-        if (movement.HasGameplayControl && slot != 0 && activeKit != null && selectionDraw < 1f)
+        if (movement.HasGameplayControl && (slot == 1 || slot == 2) && activeKit != null && selectionDraw < 1f)
         {
             selectionDraw = Mathf.MoveTowards(selectionDraw, 1f, Time.deltaTime * 5f);
             Transform prop = slot == 1 ? activeKit.utility : activeKit.knife;
@@ -122,7 +133,8 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
     {
         if (activeKit != null && !movement.SelectingClass)
             activeKit.character.GetComponent<OperatorUniform>().PosePlayer(
-                slot == 0 ? activeKit.rifle : null, slot == 0 ? null : slot == 1 ? activeKit.utility : activeKit.knife);
+                slot == 0 ? activeKit.rifle : null, slot == 0 ? null : slot == 1 ? activeKit.utility : slot == 2 ? activeKit.knife : pistol.Model,
+                movement.MoveSpeed, slot == 2, view.transform, Time.time - salvage.PickupTime, slot == 3 ? pistol : null);
     }
 
     private void OnDestroy()
@@ -197,6 +209,7 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
             knife = ArmoryChoice(2) == 0 ? grunt.knife : trooper.knife
         };
         ShowKit(activeKit, true);
+        TrimAmmoToPack();
         salvage.BindRack(activeKit.character.GetComponent<OperatorUniform>());
         activeKit.rifle.SetReloadGloveColor(selected == 2 ? DocGloves.Purple : null);
         slot = 0;
@@ -236,19 +249,24 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         if (next == slot)
             return;
 
-        if (slot != 0)
+        if (slot == 1 || slot == 2)
         {
             Transform previous = slot == 1 ? activeKit.utility : activeKit.knife;
             previous.localPosition = propRest;
+            previous.localRotation = propRotation;
         }
         slot = next;
+        actionStarted = -10f;
+        actionApplied = false;
         activeKit.rifle.SetEquipped(slot == 0);
+        pistol.SetVisible(slot == 3);
         activeKit.utility.gameObject.SetActive(slot == 1);
         activeKit.knife.gameObject.SetActive(slot == 2);
-        if (slot != 0)
+        if (slot == 1 || slot == 2)
         {
             Transform prop = slot == 1 ? activeKit.utility : activeKit.knife;
             propRest = prop.localPosition;
+            propRotation = prop.localRotation;
             prop.localPosition -= Vector3.up * 0.27f;
             selectionDraw = 0f;
         }
@@ -284,10 +302,32 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
 
         float x = Mathf.Floor(Screen.width / 2f);
         float y = Mathf.Floor(Screen.height / 2f);
+        float hurtFade = 1f - Mathf.Clamp01((Time.time - movement.LastDamage) / .44f);
+        if (hurtFade > 0)
+        {
+            var edge = new Color(.87f,.12f,.08f,hurtFade*.44f);
+            Paint(new Rect(0,0,Screen.width,10), edge);
+            Paint(new Rect(0,Screen.height-10,Screen.width,10), edge);
+            Paint(new Rect(0,0,10,Screen.height), edge);
+            Paint(new Rect(Screen.width-10,0,10,Screen.height), edge);
+        }
         Paint(new Rect(x - 7, y, 4, 1), Color.white);
         Paint(new Rect(x + 4, y, 4, 1), Color.white);
         Paint(new Rect(x, y - 7, 1, 4), Color.white);
         Paint(new Rect(x, y + 4, 1, 4), Color.white);
+        float hitFade = 1f - Mathf.Clamp01((Time.time - StationRobot.LastPlayerHit) / .17f);
+        if (hitFade > 0)
+        {
+            var matrix = GUI.matrix;
+            var center = new Vector2(x,y);
+            var glow = new Color(1,.66f,.28f,hitFade);
+            GUIUtility.RotateAroundPivot(45, center);
+            Paint(new Rect(x-12,y-1,7,2), glow);
+            Paint(new Rect(x+5,y-1,7,2), glow);
+            Paint(new Rect(x-1,y-12,2,7), glow);
+            Paint(new Rect(x-1,y+5,2,7), glow);
+            GUI.matrix = matrix;
+        }
         if (activeKit != null)
         {
             interaction ??= new GUIStyle(description) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
@@ -302,13 +342,20 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
                 Text(prompt, salvage.Prompt, interaction, Color.white);
             }
         }
-        if (slot == 0)
+        if (slot == 0 || slot == 3)
         {
             var panel = new Rect(Screen.width - 173, Screen.height - 73, 145, 43);
             Paint(panel, new Color(0.045f, 0.06f, 0.07f, 0.73f));
             var label = new Rect(panel.x + 3, panel.y, panel.width - 12, panel.height);
-            string count = activeKit.rifle.IsReloading ? "Reloading" : $"{activeKit.rifle.LoadedRounds} / {activeKit.rifle.ReserveRounds}";
+            string count = slot == 3 ? (pistol.IsReloading ? "Reloading" : $"{pistol.Loaded} / {pistol.Reserve}") : activeKit.rifle.IsReloading ? "Reloading" : $"{activeKit.rifle.LoadedRounds} / {activeKit.rifle.ReserveRounds}";
             GUI.Label(label, count, ammo);
+        }
+        else
+        {
+            var panel = new Rect(Screen.width - 201, Screen.height - 73, 173, 43);
+            Paint(panel, new Color(.045f,.06f,.07f,.82f));
+            string count = slot == 2 ? "Knife" : activeKit.utility == grunt.utility ? $"Frags  {grenades}" : $"Medkits  {medkits}";
+            Text(new Rect(panel.x+12,panel.y,panel.width-17,panel.height), count, description, Color.white);
         }
     }
 
@@ -323,13 +370,19 @@ public sealed partial class PlayerClassSelect : MonoBehaviour
         if (!waves) return;
         var bar = new Rect(Screen.width / 2f - 150, 24, 300, 43);
         Paint(bar, new Color(.04f,.055f,.06f,.9f));
+        if (waves.UnderPursuit)
+        {
+            var pursuit = new Rect(bar.x, bar.yMax + 4, bar.width, 23);
+            Paint(pursuit, new Color(.41f,.09f,.06f,.92f));
+            Text(pursuit, "ROBOTS LOCKED ON", interaction, Color.white);
+        }
         if (waves.Wave == 0)
         {
-            Text(bar, "WAVE 1   ·   Reach the street", interaction, Color.white);
+            Text(bar, waves.Incoming ? "INCOMING  ·  " + waves.Approaches : "WAVE 1   ·   Reach the street", interaction, Color.white);
             return;
         }
         int defeated = waves.WaveSize - waves.Remaining;
-        string status = waves.Remaining == 0 ? (waves.Wave == waves.WaveCount ? "All waves cleared" : "Wave cleared") :
+        string status = waves.Remaining == 0 ? (waves.Wave == waves.WaveCount ? "All waves cleared" : "INCOMING  ·  " + waves.Approaches) :
             $"WAVE {waves.Wave} / {waves.WaveCount}   ·   {defeated} / {waves.WaveSize} defeated";
         Text(bar, status, interaction, Color.white);
         Paint(new Rect(bar.x + 10, bar.yMax - 8, (bar.width - 20) * ((float)defeated / Mathf.Max(1, waves.WaveSize)), 3), Accent);

@@ -57,20 +57,20 @@ internal sealed class BattleDroidDisplay
         BuildLeg(hips,  1);
 
         var rifle = BuildRifle(torso);
-        rifle.localPosition = new Vector3(.24f, .22f, .31f);
-        rifle.localEulerAngles = new Vector3(8f, -32f, 0f);
+        rifle.localPosition = new Vector3(.20f, .30f, .31f);
+        rifle.localEulerAngles = new Vector3(6f, -14f, 0f);
         PoseArm(handR, rifle.TransformPoint(new Vector3(0, -.11f, -.105f)), rifle.forward);
         PoseArm(handL, rifle.TransformPoint(new Vector3(0, -.115f, .38f)), rifle.forward);
 
         return root;
     }
 
-    static void PoseArm(Transform hand, Vector3 grip, Vector3 forward)
+    internal static void PoseArm(Transform hand, Vector3 grip, Vector3 forward)
     {
         Transform forearm = hand.parent;
         Transform upper = forearm.parent;
         float side = hand.name.EndsWith("_L") ? -1f : 1f;
-        Vector3 wrist = grip - forward * .075f;
+        Vector3 wrist = grip - forward * (forearm.localPosition.magnitude * .19f);
         Vector3 elbow = Vector3.Lerp(upper.position, wrist, .5f) + new Vector3(side * .08f, -.27f, -.06f);
         upper.rotation = Quaternion.FromToRotation(Vector3.down, elbow - upper.position);
         forearm.position = elbow;
@@ -147,6 +147,7 @@ internal sealed class BattleDroidDisplay
         Part("Grip", cube, MatRifleDark, rifle, new Vector3(0, -.113f, -.105f), new Vector3(.055f,.12f,.07f));
         Part("Magazine", cube, MatRifleDark, rifle, new Vector3(0, -.125f, .075f), new Vector3(.065f,.17f,.11f));
         Part("Stock", cube, MatRifleDark, rifle, new Vector3(0, -0.005f, -0.26f), new Vector3(0.06f, 0.12f, 0.18f));
+        Child(rifle, "ShotOrigin", new Vector3(0,.01f,.77f));
         return rifle;
     }
 

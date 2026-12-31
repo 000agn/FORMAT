@@ -15,13 +15,25 @@ internal sealed class OperatorUniform : MonoBehaviour
     private Renderer[] bodyRenderers;
     internal GameObject[] RamSlots { get; private set; }
     private readonly RifleArm[] arms = new RifleArm[2];
+    private readonly Transform[,] gait = new Transform[2,3];
+    private readonly Pose[,] gaitRest = new Pose[2,3];
+    private float gaitPhase, gaitWeight;
+    private StoreMotion motion;
+    private bool triedMotion;
     internal OperatorCustomization Customization { get; private set; }
 
-    internal void PosePlayer(GruntRifle rifle, Transform heldItem)
+    internal void PosePlayer(GruntRifle rifle, Transform heldItem, float speed, bool knife, Transform eye, float pickupAge, OperatorPistol pistol)
     {
         if (bodyRenderers == null)
             return;
 
+        if (!motion && !triedMotion)
+        {
+            triedMotion = true;
+            motion = StoreMotion.Attach(GetComponentInChildren<Animator>(), "Loco_Walk_Swagger_NoRM", true);
+        }
+        if (motion) motion.SetWalk(speed);
+        else Walk(speed);
         foreach (Renderer piece in bodyRenderers)
             piece.shadowCastingMode = !piece.transform.IsChildOf(headAssembly) &&
                 !piece.transform.IsChildOf(upperBody)
@@ -32,14 +44,57 @@ internal sealed class OperatorUniform : MonoBehaviour
             foreach (RifleArm arm in arms)
                 arm.Relax(frame);
             if (heldItem != null)
-                arms[1].Pose(heldItem.position - heldItem.up * .035f, heldItem.up, frame);
+            {
+                if (heldItem.name == "Shared pistol")
+                {
+                    Vector3 gripPoint = heldItem.TransformPoint(new Vector3(0,-.053f,-.022f));
+                    arms[1].Pose(gripPoint, heldItem.up, frame);
+                    arms[0].Pose(Reach(pistol.SupportPoint), heldItem.up, frame);
+                }
+                else arms[1].Pose(heldItem.position - (knife ? heldItem.parent.forward * .095f + heldItem.parent.up * .038f : heldItem.up * .035f), heldItem.up, frame);
+            }
             return;
         }
 
         Transform mount = rifle.transform;
         // Anchor the hands to the animated rifle and the reload magazine.
-        arms[0].Pose(rifle.SupportHandPoint, mount.up, frame);
+        arms[0].Pose(Reach(rifle.SupportHandPoint), mount.up, frame);
         arms[1].Pose(rifle.TriggerHandPoint, mount.up, frame);
+
+        Vector3 Reach(Vector3 rest)
+        {
+            if (pickupAge >= .44f || (pistol != null && pistol.IsReloading)) return rest;
+            float phase = Mathf.Clamp01(pickupAge / .44f);
+            Vector3 reach = Vector3.Lerp(new Vector3(-.19f, -.31f, .69f),
+                new Vector3(-.11f, -.36f, .33f), phase);
+            return Vector3.Lerp(rest, eye.TransformPoint(reach), Mathf.Sin(phase * Mathf.PI));
+        }
+    }
+
+    private void Walk(float speed)
+    {
+        gaitPhase += speed * Time.deltaTime * 2.1f;
+        gaitWeight = Mathf.MoveTowards(gaitWeight, Mathf.InverseLerp(.15f,4.8f,speed), Time.deltaTime * 8f);
+        for (int side = 0; side < 2; side++)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                Pose rest = gaitRest[side,i];
+                gait[side,i].SetLocalPositionAndRotation(rest.position, rest.rotation);
+            }
+            float stride = Mathf.Sin(gaitPhase + side * Mathf.PI);
+            float lift = Mathf.Max(0, Mathf.Cos(gaitPhase + side * Mathf.PI));
+            Transform thigh = gait[side,0], shin = gait[side,1], foot = gait[side,2];
+            Vector3 axis = frame.right;
+            float front = 24f * stride * gaitWeight;
+            thigh.RotateAround(thigh.position, axis, front);
+            shin.RotateAround(thigh.position, axis, front);
+            foot.RotateAround(thigh.position, axis, front);
+            float bend = 31f * lift * gaitWeight;
+            shin.RotateAround(shin.position, axis, bend);
+            foot.RotateAround(shin.position, axis, bend);
+            foot.RotateAround(foot.position, axis, -front - bend * .72f);
+        }
     }
 
     // Each ring is (height, half width, half depth, twist). Split corners keep
@@ -310,6 +365,14 @@ internal sealed class OperatorUniform : MonoBehaviour
             sockets[9 + sideIndex] = thigh;
             sockets[11 + sideIndex] = shin;
             sockets[13 + sideIndex] = boot;
+            gait[sideIndex,0] = thigh;
+            gait[sideIndex,1] = shin;
+            gait[sideIndex,2] = boot;
+            for (int joint = 0; joint < 3; joint++)
+            {
+                Transform part = gait[sideIndex,joint];
+                gaitRest[sideIndex,joint] = new Pose(part.localPosition, part.localRotation);
+            }
             Part(thigh,"Trouser",cloth,legs,new(s*7,-177,0),new(201,496,225));
             Part(thigh,"Thigh strap",tube,trim,new(s*9,-203,0),new(206,33,228));
             Bag(thigh,"Drop pouch",new(s*113,-217,13),new(138,169,83),s*73);

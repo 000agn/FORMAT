@@ -288,7 +288,7 @@ internal sealed class LoadoutPortrait : IDisposable
         }
         model.SetActive(true);
         Animator rig = model.GetComponentInChildren<Animator>();
-        if (rig != null && rig.isHuman)
+        if (rig != null && rig.isHuman && !StoreMotion.Attach(rig, "Stand_Idle_03_LookAround"))
         {
             rig.enabled = false;
             LowerArm(rig, turntable.transform, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm);

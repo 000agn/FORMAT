@@ -14,6 +14,13 @@ public sealed class GruntRifle : MonoBehaviour
     private const float FlashSeconds = 0.035f;
     private InputAction fire;
     private InputAction reload;
+    private InputAction aim;
+    private float aimWeight;
+    private Vector3 triggerContact = new(.011f, -.061f, -.157f);
+    private Vector3 gripContact = new(-.022f, -.019f, .125f);
+    private Vector3 sightContact = new(0, .079f, -.06f);
+    private Vector3 magazineRest;
+    private bool castleBravoModel;
     [SerializeField] private GameObject model;
     [SerializeField] private Transform reloadMagazine;
     private Vector3 restPosition;
@@ -23,9 +30,9 @@ public sealed class GruntRifle : MonoBehaviour
     private bool equipped = true;
 
     internal GameObject PortraitModel => model;
-    internal Vector3 TriggerHandPoint => transform.TransformPoint(new Vector3(.011f, -.061f, -.157f));
-    private static readonly Vector3 Foregrip = new(-.022f, -.019f, .125f);
-    private Vector3 supportHand = Foregrip;
+    internal Vector3 TriggerHandPoint => transform.TransformPoint(triggerContact);
+
+    private Vector3 supportHand = new(-.022f, -.019f, .125f);
     private Vector3 magazineSeat;
     internal Vector3 SupportHandPoint => transform.TransformPoint(supportHand);
     public int LoadedRounds => loadedRounds;
@@ -96,8 +103,8 @@ public sealed class GruntRifle : MonoBehaviour
 
         loadedRounds = settings.magazineSize;
         reserveRounds = settings.startingReserve;
-        restPosition = transform.localPosition + new Vector3(-.09f, .06f, -.045f);
-        restRotation = transform.localRotation;
+        restPosition = transform.localPosition + new Vector3(-.146f, .047f, -.079f);
+        restRotation = transform.localRotation * Quaternion.Euler(1f, 2.5f, 1.3f);
         magazineSeat = new Vector3(0f, -.115f, -.018f);
         if (magazine != null && magazine.GetComponentInChildren<Renderer>(true) is Renderer magazineRenderer)
             magazineSeat = transform.InverseTransformPoint(magazineRenderer.bounds.center);
@@ -109,6 +116,44 @@ public sealed class GruntRifle : MonoBehaviour
     {
         if (muzzleFlash != null)
             muzzleFlash.SetActive(false);
+    }
+
+    internal void UseCastleBravoModel(string name)
+    {
+        Transform visual = CastleBravoWeapons.Mount(name, transform, new Vector3(0, -.018f, -.117f), .84f);
+        if (!visual) return;
+
+        Transform importedMagazine = CastleBravoWeapons.Part(visual, name + "_Mag");
+        if (!importedMagazine)
+        {
+            Destroy(visual.gameObject);
+            return;
+        }
+
+        bool visible = model.activeSelf;
+        if (muzzleFlash.transform.IsChildOf(model.transform)) muzzleFlash.transform.SetParent(transform, true);
+        model.SetActive(false);
+        model = visual.gameObject;
+        magazine = importedMagazine;
+        magazineRest = magazine.localPosition;
+        Renderer magazineSurface = magazine.GetComponentInChildren<Renderer>(true);
+        magazineSeat = transform.InverseTransformPoint(magazineSurface ? magazineSurface.bounds.center : magazine.position);
+        triggerContact = new Vector3(.01f, -.081f, -.161f);
+        gripContact = new Vector3(-.02f, .004f, .162f);
+        supportHand = gripContact;
+        sightContact = new Vector3(0, name == "AR_W" ? .111f : .087f, -.104f);
+
+        Transform barrel = CastleBravoWeapons.Part(visual, name + "_Barrel");
+        if (barrel && barrel.GetComponentInChildren<Renderer>() is Renderer surface)
+        {
+            Vector3 axis = transform.forward;
+            Vector3 extents = surface.bounds.extents;
+            float length = Vector3.Dot(extents, new Vector3(Mathf.Abs(axis.x), Mathf.Abs(axis.y), Mathf.Abs(axis.z)));
+            muzzleFlash.transform.position = surface.bounds.center + axis * length;
+        }
+
+        model.SetActive(visible);
+        castleBravoModel = true;
     }
 
     internal void UseRiggedGlove()
@@ -179,11 +224,17 @@ public sealed class GruntRifle : MonoBehaviour
         float reloadPose = Ease(phase, 0f, .19f) * (1f - Ease(phase, .78f, 1f));
         float sprintPose = Mathf.SmoothStep(0, 1, sprintBlend) * (1f - reloadPose);
         float seatKick = Ease(phase, .62f, .67f) * (1f - Ease(phase, .67f, .77f));
+        float sway = Time.time * Mathf.Lerp(4.5f, 12f, sprintBlend);
+        float motion = Mathf.Clamp01(player.MoveSpeed / 6f) * (1f - reloadPose);
+        Vector3 bob = new Vector3(Mathf.Sin(sway) * .013f, -Mathf.Abs(Mathf.Cos(sway)) * .021f, 0) * motion;
         transform.localPosition = restPosition + new Vector3(.07f * sprintPose + .043f * reloadPose,
             -.245f * sprintPose - .045f * reloadPose + .023f * seatKick,
-            -modelOffset - .05f * sprintPose + .044f * reloadPose);
-        transform.localRotation = restRotation * Quaternion.Euler(29f * sprintPose - 23f * reloadPose,
-            -14f * reloadPose, -13f * sprintPose + 31f * reloadPose - 4f * seatKick);
+            -modelOffset - .05f * sprintPose + .044f * reloadPose) + bob;
+        transform.localRotation = restRotation * Quaternion.Euler(29f * sprintPose - 26f * reloadPose - 3f * seatKick,
+            -14f * reloadPose, -13f * sprintPose + 34f * reloadPose - 5f * seatKick);
+        aim ??= player.FindGameplayAction("Aim");
+        StoreSights.Align(transform, transform.parent, sightContact,
+            equipped && player.HasGameplayControl && !reloading && !player.IsSprinting && aim.IsPressed(), ref aimWeight);
         AnimateMagazine(phase);
     }
 
@@ -196,14 +247,22 @@ public sealed class GruntRifle : MonoBehaviour
         Vector3 insertion = Vector3.Lerp(clear, bottom, swap);
         supportHand = phase switch
         {
-            < .22f => Vector3.Lerp(Foregrip, bottom, Ease(phase, .06f, .22f)),
+            < .22f => Vector3.Lerp(gripContact, bottom, Ease(phase, .06f, .22f)),
             < .37f => Vector3.Lerp(bottom, clear, Ease(phase, .22f, .37f)),
             < .66f => insertion,
             < .84f => Vector3.Lerp(bottom, receiver, Ease(phase, .69f, .81f)),
-            _ => Vector3.Lerp(receiver, Foregrip, Ease(phase, .84f, .99f))
+            _ => Vector3.Lerp(receiver, gripContact, Ease(phase, .84f, .99f))
         };
         if (magazine != null)
             magazine.gameObject.SetActive(!reloading || phase < .27f || phase >= .66f);
+        if (castleBravoModel)
+        {
+            float outAmount = Ease(phase, .16f, .37f) * (1f - Ease(phase, .37f, .66f));
+            magazine.gameObject.SetActive(true);
+            magazine.localPosition = magazineRest + Vector3.down * (.24f * outAmount);
+            if (reloadMagazine) reloadMagazine.gameObject.SetActive(false);
+            return;
+        }
         if (reloadMagazine != null)
         {
             bool visible = equipped && phase >= .37f && phase < .66f;
@@ -221,17 +280,20 @@ public sealed class GruntRifle : MonoBehaviour
 
     private void Fire(float now)
     {
+        CombatAudio.Play(CombatAudio.Cue.Shot, .68f);
         loadedRounds--;
         nextShotAt = now + 60f / settings.roundsPerMinute;
         Transform view = transform.parent;
         if (Physics.Raycast(view.position, view.forward, out RaycastHit hit, settings.range,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
-            hit.collider.GetComponentInParent<StationRobot>()?.Hit(hit.point);
+            var robot = hit.collider.GetComponentInParent<StationRobot>();
+            if (robot) robot.Hit(hit.point);
             for (int i = 0; i < 5; i++)
             {
                 var spark = new ParticleSystem.EmitParams
                 {
+                    startColor = robot ? new Color(1f,.54f,.11f) : Color.white,
                     position = hit.point + hit.normal * 0.035f,
                     velocity = hit.normal * 2.4f + Random.insideUnitSphere * 1.5f,
                     startLifetime = 0.13f,

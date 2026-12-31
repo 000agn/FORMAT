@@ -71,15 +71,16 @@ public sealed partial class PlayerClassSelect
     private static Rect CustomPortrait => PreviewPanel(true);
     private static Rect PreviewPanel(bool editor) => editor
         ? new Rect(36, 139, MenuWidth * .375f - 36, MenuHeight - 227)
-        : new Rect(292, 139, MenuWidth - 624, MenuHeight - 227);
+        : new Rect(292, 103, MenuWidth - 624, MenuHeight - 191);
     private static Rect GearPanel => new(MenuWidth * .40f, 139, MenuWidth * .60f - 36, MenuHeight - 227);
     private static Rect ResetAppearance => new(GearPanel.x, MenuHeight - 70, 147, 37);
     private static Rect KitLayoutButton => new(36, MenuHeight - 70, 102, 37);
     private static Rect BreakButton => new(146, MenuHeight - 70, 102, 37);
     private static Rect RestoreButton => new(256, MenuHeight - 70, 108, 37);
     private static Rect PickerBack => new(GearPanel.xMax - 100, GearPanel.y + 14, 84, 30);
-    private static Rect RosterRow(int index) => new(36, 172 + index * 51, 218, 43);
-    private static Rect ArmoryCard(int index) => new(MenuWidth - 300, 150 + index * 139, 264, 126);
+    private static Rect RosterRow(int index) => new(36, 164 + index * 43, 218, 37);
+    private static Rect KitCard(int row) => new(MenuWidth - 300, 135 + row * 68, 264, 62);
+    private static Rect ArmoryCard(int index) => KitCard(index == 0 ? 0 : index + 1);
 
     private static Rect GearCard(int index)
     {
@@ -142,6 +143,7 @@ public sealed partial class PlayerClassSelect
             return true;
         if (!customize)
         {
+            if (InventoryClick(point)) return false;
             for (int i = 0; i < roster.Length; i++)
                 if (RosterRow(i).Contains(point)) SelectClass(i);
             for (int i = 0; i < 3; i++)
@@ -254,14 +256,14 @@ public sealed partial class PlayerClassSelect
 
     private void DrawPortraitPanel(Rect panel)
     {
-        Text(new Rect(panel.x,91,panel.width,42), customize ? ClassNames[selected] : "Operator preview", menuTitle, Paper);
+
         Paint(panel, Line);
         GUI.DrawTexture(new Rect(panel.x+1,panel.y+1,panel.width-2,panel.height-2), screenFade, ScaleMode.StretchToFill);
         GUI.DrawTexture(panel, portrait.Texture, ScaleMode.ScaleToFit);
         Paint(new Rect(panel.x + 1, panel.y + 1, 38, 2), Accent);
         Paint(new Rect(panel.x + 1, panel.y + 1, 2, 18), Accent);
-        Paint(new Rect(panel.x + 1, panel.yMax - 27, panel.width - 2, 26), Ink);
-        Text(new Rect(panel.x+11,panel.yMax-26,panel.width-22,24), "DRAG OR Q / E  ROTATE    ·    SCROLL  ZOOM", menuLabel, Soft);
+
+
     }
 
     private void DrawRoster()
@@ -273,18 +275,24 @@ public sealed partial class PlayerClassSelect
             bool current = selected == i;
             Paint(row, current ? new Color(.22f,.21f,.16f) : row.Contains(pointer) ? Line : Panel);
             if (current) Paint(new Rect(row.x,row.y,3,row.height), Accent);
-            Text(new Rect(row.x+15,row.y,35,row.height), (i+1).ToString("00"), menuLabel, current ? Accent : Soft);
-            Text(new Rect(row.x+47,row.y,160,row.height), ClassNames[i], menuText, Paper);
+
+            Text(new Rect(row.x+15,row.y,160,row.height), ClassNames[i], menuText, Paper);
         }
         Text(new Rect(MenuWidth-300,104,264,33), "EQUIPPED KIT", menuLabel, Accent);
         for (int group = 0; group < 3; group++)
         {
             Rect r = ArmoryCard(group);
             Paint(r, r.Contains(pointer) ? Line : Panel);
-            GUI.DrawTexture(new Rect(r.x+5,r.y+22,r.width-10,r.height-47), equipmentPortraits[group], ScaleMode.ScaleToFit);
+            GUI.DrawTexture(new Rect(r.x+114,r.y+4,r.width-119,r.height-8), equipmentPortraits[group], ScaleMode.ScaleToFit);
             Text(new Rect(r.x+11,r.y+2,r.width-22,22), ArmorySlots[group], menuLabel, Soft);
             Text(new Rect(r.x+11,r.yMax-26,r.width-22,25), ArmoryNames[group][ArmoryChoice(group)] + "   ›", menuText, Paper);
         }
+        Rect secondary = KitCard(1);
+        Paint(secondary, Panel);
+        GUI.DrawTexture(new Rect(secondary.x+114,secondary.y+4,145,54), equipmentPortraits[3], ScaleMode.ScaleToFit);
+        Text(new Rect(secondary.x+11,secondary.y+2,100,22), "SECONDARY", menuLabel, Soft);
+        Text(new Rect(secondary.x+11,secondary.yMax-26,100,25), "Pistol", menuText, Paper);
+        DrawInventory();
     }
 
     private void DrawAppearancePanel()

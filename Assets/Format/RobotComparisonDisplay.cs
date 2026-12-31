@@ -84,7 +84,7 @@ internal sealed class RobotComparisonDisplay : MonoBehaviour
                 continue;
             }
             var hover = display.gameObject.AddComponent<RobotComparisonDisplay>();
-            hover.anchor = Vector3.up * 2.8f;
+            hover.anchor = Vector3.up * 3.35f;
             hover.phase = displayed++ * 1.4f;
         }
         Debug.Log("Wave drone models loaded: " + displayed);
