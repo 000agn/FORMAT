@@ -22,9 +22,31 @@ public sealed class GruntRifle : MonoBehaviour
     private int burstRemaining;
     private bool equipped = true;
 
+    internal GameObject PortraitModel => model;
+    internal Vector3 TriggerHandPoint => transform.TransformPoint(new Vector3(.011f, -.061f, -.157f));
+    private static readonly Vector3 Foregrip = new(-.022f, -.019f, .125f);
+    private Vector3 supportHand = Foregrip;
+    private Vector3 magazineSeat;
+    internal Vector3 SupportHandPoint => transform.TransformPoint(supportHand);
     public int LoadedRounds => loadedRounds;
     public int ReserveRounds => reserveRounds;
     public bool IsReloading => reloading;
+
+    public void SetReloadGloveColor(Color? color)
+    {
+        Renderer glove = reloadMagazine == null ? null : reloadMagazine.Find("Support glove")?.GetComponent<Renderer>();
+        if (glove == null)
+            return;
+
+        if (color.HasValue)
+        {
+            var properties = new MaterialPropertyBlock();
+            properties.SetColor("_BaseColor", color.Value);
+            glove.SetPropertyBlock(properties);
+        }
+        else
+            glove.SetPropertyBlock(null);
+    }
 
     public void SetEquipped(bool value)
     {
@@ -68,8 +90,11 @@ public sealed class GruntRifle : MonoBehaviour
 
         loadedRounds = settings.magazineSize;
         reserveRounds = settings.startingReserve;
-        restPosition = transform.localPosition;
+        restPosition = transform.localPosition + new Vector3(-.09f, .06f, -.045f);
         restRotation = transform.localRotation;
+        magazineSeat = new Vector3(0f, -.115f, -.018f);
+        if (magazine != null && magazine.GetComponentInChildren<Renderer>(true) is Renderer magazineRenderer)
+            magazineSeat = transform.InverseTransformPoint(magazineRenderer.bounds.center);
         muzzleFlash.SetActive(false);
         impacts.Play();
     }
@@ -78,6 +103,19 @@ public sealed class GruntRifle : MonoBehaviour
     {
         if (muzzleFlash != null)
             muzzleFlash.SetActive(false);
+    }
+
+    internal void UseRiggedGlove()
+    {
+        if (reloadMagazine == null)
+            return;
+
+        foreach (string part in new[] { "Support glove", "Sleeve" })
+        {
+            Transform oldProp = reloadMagazine.Find(part);
+            if (oldProp != null)
+                oldProp.gameObject.SetActive(false);
+        }
     }
 
     private void LateUpdate()
@@ -111,8 +149,6 @@ public sealed class GruntRifle : MonoBehaviour
                 burstRemaining = 0;
                 reloading = true;
                 reloadEndsAt = now + settings.reloadSeconds;
-                if (magazine != null)
-                    magazine.gameObject.SetActive(false);
             }
             else if (loadedRounds > 0 && now >= nextShotAt)
             {
@@ -133,26 +169,48 @@ public sealed class GruntRifle : MonoBehaviour
         modelOffset = Mathf.MoveTowards(modelOffset, 0f, 0.45f * Time.deltaTime);
         sprintBlend = Mathf.MoveTowards(sprintBlend, player.IsSprinting ? 1f : 0f, 6f * Time.deltaTime);
         float phase = reloading ? Mathf.Clamp01(1f - (reloadEndsAt - now) / settings.reloadSeconds) : 0f;
-        float reloadPose = Mathf.SmoothStep(0, 1, Mathf.Min(phase / 0.20f, (1f - phase) / 0.25f));
+        float reloadPose = Ease(phase, 0f, .19f) * (1f - Ease(phase, .78f, 1f));
         float sprintPose = Mathf.SmoothStep(0, 1, sprintBlend) * (1f - reloadPose);
-        transform.localPosition = restPosition + new Vector3(0.07f * sprintPose - 0.105f * reloadPose,
-            -0.245f * sprintPose - 0.115f * reloadPose, -modelOffset - 0.05f * sprintPose);
-        transform.localRotation = restRotation * Quaternion.Euler(29f * sprintPose + 16f * reloadPose,
-            -16f * reloadPose, -13f * sprintPose + 34f * reloadPose);
+        float seatKick = Ease(phase, .62f, .67f) * (1f - Ease(phase, .67f, .77f));
+        transform.localPosition = restPosition + new Vector3(.07f * sprintPose + .043f * reloadPose,
+            -.245f * sprintPose - .045f * reloadPose + .023f * seatKick,
+            -modelOffset - .05f * sprintPose + .044f * reloadPose);
+        transform.localRotation = restRotation * Quaternion.Euler(29f * sprintPose - 23f * reloadPose,
+            -14f * reloadPose, -13f * sprintPose + 31f * reloadPose - 4f * seatKick);
+        AnimateMagazine(phase);
+    }
 
+    private void AnimateMagazine(float phase)
+    {
+        Vector3 bottom = magazineSeat + new Vector3(-.025f, -.055f, 0f);
+        Vector3 clear = bottom + new Vector3(-.18f, -.20f, -.035f);
+        Vector3 receiver = new(-.047f, .060f, -.025f);
+        float swap = Ease(phase, .37f, .66f);
+        Vector3 insertion = Vector3.Lerp(clear, bottom, swap);
+        supportHand = phase switch
+        {
+            < .22f => Vector3.Lerp(Foregrip, bottom, Ease(phase, .06f, .22f)),
+            < .37f => Vector3.Lerp(bottom, clear, Ease(phase, .22f, .37f)),
+            < .66f => insertion,
+            < .84f => Vector3.Lerp(bottom, receiver, Ease(phase, .69f, .81f)),
+            _ => Vector3.Lerp(receiver, Foregrip, Ease(phase, .84f, .99f))
+        };
+        if (magazine != null)
+            magazine.gameObject.SetActive(!reloading || phase < .27f || phase >= .66f);
         if (reloadMagazine != null)
         {
-            bool visible = equipped && phase > 0.25f && phase < 0.76f;
+            bool visible = equipped && phase >= .37f && phase < .66f;
             reloadMagazine.gameObject.SetActive(visible);
             if (visible)
             {
-                float travel = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.35f, 0.69f, phase));
-                reloadMagazine.localPosition = Vector3.Lerp(new Vector3(-0.21f, -0.33f, 0.03f),
-                    new Vector3(0, -0.11f, 0.04f), travel);
-                reloadMagazine.localRotation = Quaternion.Euler(Mathf.Lerp(-33f, 8f, travel), 0, 0);
+                reloadMagazine.localPosition = insertion + new Vector3(.025f, .023f, 0f);
+                reloadMagazine.localRotation = Quaternion.Euler(Mathf.Lerp(-28f, 0f, swap), 0, 0);
             }
         }
     }
+
+    private static float Ease(float phase, float start, float end) =>
+        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, phase));
 
     private void Fire(float now)
     {

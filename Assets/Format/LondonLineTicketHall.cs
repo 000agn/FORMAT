@@ -383,6 +383,8 @@ public sealed partial class LondonLineArt
     void EscalatorThreshold()
     {
         area = transform.Find("Three escalators — last area in this preview");
+        // Close the view over the low access soffit where it meets the sloping vault.
+        Box(tile, 0, 5.05f, 2.88f, 27.84f, 2.20f, .22f);
         var landing = HallStone("Upper landing stone", 207, .32f, new Vector2(44,5));
         area.Find("Upper landing").GetComponent<Renderer>().sharedMaterial = landing;
         Box(tile,0,11.98f,18.94f,27.65f,3.08f,.18f);

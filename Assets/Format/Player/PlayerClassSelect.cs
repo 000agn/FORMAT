@@ -30,7 +30,15 @@ public sealed class PlayerClassSelect : MonoBehaviour
     private float zoomFov;
     private float selectionDraw = 1f;
     private Vector3 propRest;
+    private int selected;
+    private Kit[] roster;
+    private LoadoutPortrait portrait;
+    private EquipmentPortraits equipmentPortraits;
+    private GUIStyle eyebrow;
     private GUIStyle heading;
+    private static readonly Color Accent = new(0.95f, 0.67f, 0.36f);
+    private static readonly Color Muted = new(0.80f, 0.88f, 0.89f);
+    private static readonly string[] ClassNames = { "Grunt", "Trooper", "Doc", "Scavenger", "Wrecker", "Patch" };
     private GUIStyle description;
     private GUIStyle ammo;
 
@@ -45,32 +53,32 @@ public sealed class PlayerClassSelect : MonoBehaviour
         menuKey = movement.FindGameplayAction("ClassMenu");
         ShowKit(grunt, false);
         ShowKit(trooper, false);
+        GameObject doc = Operator(grunt.character, "Doc", 13);
+
+        GameObject scavenger = Operator(trooper.character, "Scavenger", 23);
+        GameObject wrecker = Operator(grunt.character, "Wrecker", 37);
+        GameObject patch = Operator(trooper.character, "Patch", 47);
+        Uniform(grunt.character, 7);
+        Uniform(trooper.character, 11);
+        roster = new[] { grunt, trooper, DefaultKit(doc), DefaultKit(scavenger), DefaultKit(wrecker), DefaultKit(patch) };
+        portrait = new LoadoutPortrait(Array.ConvertAll(roster, kit => kit.character));
+        equipmentPortraits = new EquipmentPortraits(grunt, trooper);
+        grunt.rifle.UseRiggedGlove();
+        trooper.rifle.UseRiggedGlove();
+        SelectClass(0);
         movement.SetClassSelection(true);
     }
 
     private void Update()
     {
         if (movement.SelectingClass)
-        {
-            if (rifleKey.WasPressedThisFrame())
-                Choose(grunt);
-            else if (utilityKey.WasPressedThisFrame())
-                Choose(trooper);
-            else if (Mouse.current?.leftButton.wasPressedThisFrame == true)
-            {
-                Vector2 pointer = Mouse.current.position.ReadValue();
-                pointer.y = Screen.height - pointer.y;
-                if (Card(0).Contains(pointer))
-                    Choose(grunt);
-                else if (Card(1).Contains(pointer))
-                    Choose(trooper);
-            }
-        }
+            UpdateClassMenu();
         else if (menuKey.WasPressedThisFrame())
         {
             Equip(0);
             ShowKit(activeKit, false);
             movement.SetClassSelection(true);
+            SelectClass(Array.IndexOf(roster, activeKit));
         }
         else if (movement.HasGameplayControl)
         {
@@ -95,14 +103,103 @@ public sealed class PlayerClassSelect : MonoBehaviour
         }
     }
 
+    private void LateUpdate()
+    {
+        if (activeKit != null && !movement.SelectingClass)
+            activeKit.character.GetComponent<OperatorUniform>().PosePlayer(
+                slot == 0 ? activeKit.rifle : null, slot == 0 ? null : slot == 1 ? activeKit.utility : activeKit.knife);
+    }
+
+    private void OnDestroy()
+    {
+        portrait?.Dispose();
+        equipmentPortraits?.Dispose();
+    }
+
+    private void SelectClass(int index)
+    {
+        selected = index;
+        portrait.Show(index);
+        equipmentPortraits.Show(roster[index] == trooper);
+    }
+
+    private void UpdateClassMenu()
+    {
+        var keys = Keyboard.current;
+        if (keys != null)
+        {
+            float turn = keys.eKey.ReadValue() - keys.qKey.ReadValue();
+            portrait.Rotate(selected, turn * 105f * Time.unscaledDeltaTime);
+        }
+        if (rifleKey.WasPressedThisFrame())
+            SelectClass(0);
+        else if (utilityKey.WasPressedThisFrame())
+            SelectClass(1);
+        else if (knifeKey.WasPressedThisFrame())
+            SelectClass(2);
+        else if (keys?.digit4Key.wasPressedThisFrame == true)
+            SelectClass(3);
+        else if (keys?.upArrowKey.wasPressedThisFrame == true)
+            SelectClass((selected + roster.Length - 1) % roster.Length);
+        else if (keys?.downArrowKey.wasPressedThisFrame == true)
+            SelectClass((selected + 1) % roster.Length);
+
+        bool confirm = keys?.enterKey.wasPressedThisFrame == true || keys?.numpadEnterKey.wasPressedThisFrame == true;
+        if (Mouse.current?.leftButton.wasPressedThisFrame == true)
+        {
+            Vector2 point = Mouse.current.position.ReadValue();
+            point = new Vector2(point.x, Screen.height - point.y) / MenuScale;
+            for (int i = 0; i < ClassNames.Length; i++)
+            {
+                if (ClassRow(i).Contains(point))
+                    SelectClass(i);
+            }
+            confirm |= DeployButton.Contains(point);
+        }
+
+        if (keys != null)
+        {
+            for (int i = 4; i < roster.Length; i++)
+            {
+                if (keys[(Key)((int)Key.Digit5 + i - 4)].wasPressedThisFrame)
+                    SelectClass(i);
+            }
+        }
+        if (confirm)
+            Choose(roster[selected]);
+    }
+
     private void Choose(Kit kit)
     {
+        portrait.Hide();
+        equipmentPortraits.Hide();
         activeKit = kit;
         ShowKit(kit, true);
+        kit.rifle.SetReloadGloveColor(selected == 2 ? DocGloves.Purple : null);
         slot = 0;
         movement.SetClassSelection(false);
     }
 
+    private Kit DefaultKit(GameObject character) => new()
+    {
+        character = character,
+        rifle = grunt.rifle,
+        utility = grunt.utility,
+        knife = grunt.knife
+    };
+
+    private static GameObject Operator(GameObject source, string name, int seed)
+    {
+        GameObject model = Instantiate(source, source.transform.parent, false);
+        model.name = name;
+        Uniform(model, seed);
+        return model;
+    }
+
+    private static void Uniform(GameObject model, int seed)
+    {
+        model.AddComponent<OperatorUniform>().Apply(seed);
+    }
     private static void ShowKit(Kit kit, bool visible)
     {
         kit.character.SetActive(visible);
@@ -134,13 +231,11 @@ public sealed class PlayerClassSelect : MonoBehaviour
         }
     }
 
-    private static Rect Card(int index)
-    {
-        float width = Mathf.Min(325, (Screen.width - 56) / 2f);
-        return new Rect(Screen.width / 2f - width - 7 + index * (width + 14),
-            Screen.height / 2f - 52, width, 143);
-    }
-
+    private static float MenuScale => Mathf.Min(Screen.width / 1200f, Screen.height / 680f);
+    private static float MenuWidth => Screen.width / MenuScale;
+    private static float MenuHeight => Screen.height / MenuScale;
+    private static Rect ClassRow(int index) => new(54, 167 + index * 44, 238, 39);
+    private static Rect DeployButton => new(MenuWidth - 330, MenuHeight - 105, 276, 48);
     private void OnGUI()
     {
         if (Event.current.type != EventType.Repaint)
@@ -151,10 +246,7 @@ public sealed class PlayerClassSelect : MonoBehaviour
 
         if (movement.SelectingClass)
         {
-            Paint(new Rect(0, 0, Screen.width, Screen.height), new Color(0.035f, 0.052f, 0.067f, 0.91f));
-            GUI.Label(new Rect(Card(0).x, Card(0).y - 59, 420, 49), "Select a class", heading);
-            DrawCard(0, "Grunt", "Close-range assault\nAutomatic rifle, grenade and bayonet");
-            DrawCard(1, "Trooper", "Mid-range specialist\nFour-round burst rifle, medkit and knife");
+            DrawMenu();
             return;
         }
 
@@ -177,17 +269,75 @@ public sealed class PlayerClassSelect : MonoBehaviour
         }
     }
 
-    private void DrawCard(int index, string title, string details)
+    private void DrawMenu()
     {
-        Rect card = Card(index);
-        bool hovered = card.Contains(Event.current.mousePosition);
-        Paint(card, hovered ? new Color(0.17f, 0.25f, 0.30f, 1) : new Color(0.10f, 0.15f, 0.19f, 1));
-        Paint(new Rect(card.x, card.y, card.width, 3), hovered ? new Color(0.92f, 0.75f, 0.44f) : new Color(0.44f, 0.55f, 0.60f));
-        GUI.Label(new Rect(card.x + 17, card.y + 13, card.width - 34, 36), title, heading);
-        GUI.Label(new Rect(card.x + 17, card.y + 52, card.width - 34, 65), details, description);
-        GUI.Label(new Rect(card.x + 17, card.y + 111, card.width - 34, 24), $"[{index + 1}]", description);
+        eyebrow ??= new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold };
+        Matrix4x4 old = GUI.matrix;
+        GUI.matrix = Matrix4x4.Scale(new Vector3(MenuScale, MenuScale, 1));
+
+        float right = MenuWidth - 330;
+        float previewX = 310;
+        float previewWidth = right - previewX - 22;
+        bool usesTrooperKit = roster[selected] == trooper;
+        string outfit = selected switch
+        {
+            1 => "Mid-range specialist",
+            2 => "Combat medic · purple gloves",
+            3 => "Salvage runner · denim and field shirt",
+            4 => "Demolition specialist · black armour",
+            5 => "Field technician · electronics pack",
+            _ => "Close-range assault"
+        };
+        Rect preview = new(previewX, 106, previewWidth, MenuHeight - 198);
+        Paint(new Rect(0, 0, MenuWidth, MenuHeight), new Color(0.043f, 0.063f, 0.068f));
+        Paint(new Rect(54, 81, MenuWidth - 108, 1), new Color(0.22f, 0.31f, 0.32f));
+        Text(new Rect(54, 28, 190, 34), "FORMAT", heading, Accent);
+        Text(new Rect(MenuWidth - 245, 34, 191, 26), "LONDON LINE", eyebrow, Muted);
+        Paint(preview, new Color(0.087f, 0.125f, 0.125f));
+        GUI.DrawTexture(preview, portrait.Texture, ScaleMode.ScaleToFit);
+        Text(new Rect(preview.center.x - 61, preview.yMax + 7, 180, 25), "Q / E  Rotate", description, Muted);
+
+        Text(new Rect(54, 107, 242, 60), "Choose operator", heading, Color.white);
+        for (int i = 0; i < ClassNames.Length; i++)
+        {
+            Rect row = ClassRow(i);
+            bool current = selected == i;
+            Paint(row, current ? new Color(0.24f, 0.23f, 0.18f) : new Color(0.09f, 0.133f, 0.139f));
+            if (current)
+                Paint(new Rect(row.x, row.y, 4, row.height), Accent);
+            Text(new Rect(row.x + 15, row.y + 7, 22, 26), (i + 1).ToString(), eyebrow, current ? Accent : Muted);
+            Text(new Rect(row.x + 44, row.y + 4, row.width - 55, 39), ClassNames[i], description, Color.white);
+        }
+        Text(new Rect(54, 453, 239, 62), outfit, description, Muted);
+        Text(new Rect(54, MenuHeight - 90, 250, 25), "↑ / ↓  Browse    ·    1–6  Select", description, Muted);
+
+        Text(new Rect(right, 111, 276, 23), usesTrooperKit ? "TROOPER KIT" : "STANDARD KIT", eyebrow, Accent);
+        Text(new Rect(right, 136, 276, 61), ClassNames[selected], heading, Color.white);
+        Equipment(right, 188, "PRIMARY", 0);
+        Equipment(right, 307, "UTILITY", 1);
+        Equipment(right, 426, "MELEE", 2);
+        Rect deploy = DeployButton;
+        Paint(deploy, Accent);
+        Text(new Rect(deploy.x + 13, deploy.y + 7, 156, 32), activeKit == null ? "Deploy" : "Confirm class", description, new Color(0.10f, 0.073f, 0.04f));
+        Text(new Rect(deploy.xMax - 70, deploy.y + 14, 62, 24), "ENTER", eyebrow, new Color(0.10f, 0.073f, 0.04f));
+        GUI.matrix = old;
     }
 
+    private void Equipment(float x, float y, string category, int index)
+    {
+        var tile = new Rect(x, y, 276, 105);
+        Paint(tile, new Color(0.11f, 0.16f, 0.17f));
+        GUI.DrawTexture(new Rect(x + 1, y + 21, 274, 83), equipmentPortraits[index], ScaleMode.ScaleToFit);
+        Text(new Rect(x + 10, y + 3, 193, 20), category, eyebrow, Muted);
+        Text(new Rect(x + 249, y + 3, 23, 20), (index + 1).ToString(), eyebrow, Accent);
+    }
+    private static void Text(Rect area, string content, GUIStyle style, Color color)
+    {
+        Color previous = GUI.contentColor;
+        GUI.contentColor = color;
+        GUI.Label(area, content, style);
+        GUI.contentColor = previous;
+    }
     private static void Paint(Rect box, Color color)
     {
         Color previous = GUI.color;

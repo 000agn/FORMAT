@@ -81,6 +81,22 @@ public sealed partial class LondonLineArt
         Junction();
         HarringtonStreet();
         Flush("Cromwell Place junction");
+        var flankers = new StreetRobotModels(cube, asset => Own(asset));
+        PlaceGroundRobot(new BattleDroidDisplay(cube, asset => Own(asset)).Build(), street, 7.1f, 75f, 192f);
+        PlaceGroundRobot(flankers.BuildDogBot(), street, -7.1f, 75f, 168f);
+        PlaceGroundRobot(flankers.BuildLightBattleDroid(), street, -9.15f, 75f, 165f);
+        RobotComparisonDisplay.Place(street, asset => Own(asset));
+        Debug.Log("Cromwell Place lineup spawned: five new drones, original Hound, Skirmisher and assault droid.");
+    }
+
+    static void PlaceGroundRobot(GameObject droid, Transform street, float x, float z, float yaw)
+    {
+        droid.transform.SetParent(street, false);
+        droid.transform.SetLocalPositionAndRotation(new Vector3(x, 0, z), Quaternion.Euler(0, yaw, 0));
+        float footHeight = float.PositiveInfinity;
+        foreach (var piece in droid.GetComponentsInChildren<MeshRenderer>())
+            footHeight = Mathf.Min(footHeight, piece.bounds.min.y);
+        droid.transform.position += Vector3.up * (street.TransformPoint(new Vector3(0, -.11f, 0)).y - footHeight);
     }
 
     void FacadeBay(float x, float z, float width, float yaw, bool curved, int index, bool extension = false)
