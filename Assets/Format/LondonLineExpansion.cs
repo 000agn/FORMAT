@@ -285,10 +285,12 @@ public sealed partial class LondonLineArt
                     float px=u+side*width*.24f;
                     float w=modern ? width*.43f : Mathf.Min(width*.29f,1.43f);
                     float offset=redBrick && side==1 ? .53f : .09f;
-                    Box(trim,px,y,offset/2,w+.28f,2.36f,offset+.14f);
+                    // Limit each surround to the centre spacing so adjacent frames meet flush.
+                    float surround = modern ? Mathf.Min(w+.28f, width*.48f) : w+.28f;
+                    Box(trim,px,y,offset/2,surround,2.36f,offset+.14f);
                     Box(sash,px,y,offset+.11f,w,2.04f,.09f);
                     Box(trim,px,y,offset+.18f,.059f,2.05f,.06f);
-                    Box(trim,px,y+.13f,offset+.18f,w,.073f,.06f);
+                    Box(trim,px,y+.13f,offset+.183f,w,.073f,.06f);
                     Box(trim,px,y-1.14f,offset+.15f,w+.41f,.15f,.37f);
                     if (level==0 && !modern)
                         foreach (int k in Sides)
@@ -365,7 +367,8 @@ public sealed partial class LondonLineArt
     {
         Slab(lawn,12,85,89,167);
         Slab(sidewalk,12,85,103,107,.018f);
-        Slab(sidewalk,21,25,89,167,.018f);
+        Slab(sidewalk,21,25,89,103,.018f);
+        Slab(sidewalk,21,25,107,167,.018f);
         Slab(sidewalk,25,34,129,133,.018f);
         for(int i=0;i<13;i++)
         {
