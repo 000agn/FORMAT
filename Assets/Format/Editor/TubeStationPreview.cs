@@ -172,6 +172,7 @@ public static class TubeStationPreview
         MakeLink(station, EastLinkX, 2.55f, tiles, blue, floor, light);
         MakeWayOutWalkway(station, tiles, blue, floor, dark, steel, light);
         MakeEscalators(station, tiles, steel, dark, floor, yellow, light);
+        station.gameObject.AddComponent<LondonLineArt>();
         GruntArtSetup.Equip(GameObject.Find("Grunt"));
         ApplyDepthTestedSignMaterials(scene);
 

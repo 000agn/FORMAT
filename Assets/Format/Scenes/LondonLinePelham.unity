@@ -364462,6 +364462,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 701164983}
+  - component: {fileID: 701164984}
   m_Layer: 0
   m_Name: "London Line \u2014 lower station"
   m_TagString: Untagged
@@ -364469,6 +364470,18 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &701164984
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 701164982}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2fb379760c1e46adb7e40f1742de8731, type: 3}
+  m_Name: ""
+  m_EditorClassIdentifier: Assembly-CSharp::LondonLineArt
 --- !u!4 &701164983
 Transform:
   m_ObjectHideFlags: 0
