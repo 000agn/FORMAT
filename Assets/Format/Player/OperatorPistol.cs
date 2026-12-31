@@ -8,7 +8,7 @@ internal sealed class OperatorPistol
     private readonly InputAction fire, reload;
     private readonly Vector3 slideRest, magazineRest;
     private readonly float visualScale = 1f;
-    private readonly Vector3 aimSight = new(0,.062f,-.01f);
+    private readonly Vector3 aimSight = new(0,.070f,-.01f);
     private readonly Vector3 rest = new(.115f,-.192f,.395f);
     private float nextShot, ready, recoil, aimWeight;
     private bool waitingRelease, emptyReload;
@@ -38,7 +38,8 @@ internal sealed class OperatorPistol
                 slideRest = slide.localPosition;
                 magazineRest = magazine.localPosition;
                 visualScale = .73f;
-                aimSight = new Vector3(0, .053f, -.025f);
+                Transform marker = CastleBravoWeapons.Part(imported,"SightCenter");
+                aimSight = marker ? model.InverseTransformPoint(marker.position) : new Vector3(0, .061f, -.025f);
                 SetVisible(false);
                 return;
             }
@@ -182,6 +183,7 @@ internal sealed class OperatorPistol
         CombatAudio.Play(CombatAudio.Cue.Shot, .43f);
         if (Physics.Raycast(eye.position, eye.forward, out RaycastHit hit, 62f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             hit.collider.GetComponentInParent<StationRobot>()?.Hit(hit.point);
+        player.ShotFeedback(model.TransformPoint(0,.037f,.13f),hit.collider ? hit.point : eye.position+eye.forward*62);
         player.AddPitchKick(.35f);
     }
 }

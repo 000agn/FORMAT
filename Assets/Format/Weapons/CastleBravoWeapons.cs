@@ -6,9 +6,9 @@ internal static class CastleBravoWeapons
 {
     private static readonly Dictionary<Material, Material> convertedMaterials = new();
 
-    internal static Transform Mount(string name, Transform parent, Vector3 offset, float scale)
+    internal static Transform Mount(string name, Transform parent, Vector3 offset, float scale, GameObject assigned = null)
     {
-        GameObject source = Resources.Load<GameObject>("LocalStore/Weapons/" + name);
+        GameObject source = assigned ? assigned : Resources.Load<GameObject>("LocalStore/Weapons/" + name);
         if (!source) return null;
 
         Transform model = UnityEngine.Object.Instantiate(source, parent, false).transform;
@@ -39,6 +39,25 @@ internal static class CastleBravoWeapons
         }
         Debug.Log("Mounted Castle Bravo weapon: " + name);
         return model;
+    }
+
+    internal static void FitMuzzle(Transform model, Transform tip, string barrelName)
+    {
+        var marker = Part(model, "MuzzleSocket");
+        if (marker) { tip.position = marker.position; return; }
+        var barrel = Part(model, barrelName);
+        float front = float.NegativeInfinity;
+        foreach (var mesh in (barrel ? barrel : model).GetComponentsInChildren<MeshRenderer>(true))
+        {
+            var bounds = mesh.localBounds;
+            var matrix = tip.parent.worldToLocalMatrix * mesh.localToWorldMatrix;
+            var center = matrix.MultiplyPoint3x4(bounds.center);
+            var e = bounds.extents;
+            float z = center.z + Mathf.Abs(matrix.m20)*e.x + Mathf.Abs(matrix.m21)*e.y + Mathf.Abs(matrix.m22)*e.z;
+            if (z <= front) continue;
+            front = z;
+            tip.localPosition = new Vector3(center.x,barrel ? center.y : tip.localPosition.y,z+.008f);
+        }
     }
 
     internal static Transform Part(Transform model, string name) =>

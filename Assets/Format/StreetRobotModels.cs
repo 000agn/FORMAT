@@ -95,19 +95,25 @@ internal sealed class StreetRobotModels
         var armL = BuildDroidArm(torso, -1);
         var armR = BuildDroidArm(torso,  1);
 
-        // Compact Carbine on right hand
-        var gun = Child(torso, "CompactCarbine", new Vector3(.12f, .27f, .24f));
-        gun.localEulerAngles = new Vector3(6f, -12f, 0);
-        Part("Receiver", UnitBox, GunMetal, gun, new Vector3(0, 0.01f, 0.05f), new Vector3(0.085f, 0.115f, 0.42f));
-        Part("TopSight", UnitBox, GunDark, gun, new Vector3(0, 0.09f, 0.02f), new Vector3(0.05f, 0.045f, 0.18f));
-        Part("Barrel", UnitBox, GunDark, gun, new Vector3(0, 0.01f, 0.44f), new Vector3(0.036f, 0.036f, 0.18f));
-        Part("Foregrip", UnitBox, GunDark, gun, new Vector3(0, -0.095f, 0.26f), new Vector3(0.04f, 0.09f, 0.06f));
-        Part("Stock", UnitBox, GunDark, gun, new Vector3(0, 0, -0.20f), new Vector3(0.05f, 0.09f, 0.14f));
-
-        Part("Grip", UnitBox, GunDark, gun, new Vector3(0,-.092f,-.09f), new Vector3(.046f,.09f,.05f));
-        Child(gun, "ShotOrigin", new Vector3(0,.01f,.53f));
-        BattleDroidDisplay.PoseArm(armR, gun.TransformPoint(new Vector3(0,-.092f,-.09f)), gun.forward);
-        BattleDroidDisplay.PoseArm(armL, gun.TransformPoint(new Vector3(0,-.095f,.21f)), gun.forward);
+        FitSidearm(armR, 1);
+        FitSidearm(armL, -1);
+        void FitSidearm(Transform hand, int side)
+        {
+            var gun = Child(torso, side > 0 ? "Right pistol" : "Left pistol", new Vector3(side*.225f,.23f,.415f));
+            gun.localRotation = Quaternion.Euler(4,-side*2,0);
+            var imported = CastleBravoWeapons.Mount("Pistol_R",gun,new Vector3(0,.004f,.003f),.91f);
+            if (!imported)
+            {
+                Part("Slide",UnitBox,GunMetal,gun,new Vector3(0,.045f,.05f),new Vector3(.053f,.046f,.225f));
+                Part("Frame",UnitBox,GunDark,gun,new Vector3(0,.005f,.045f),new Vector3(.06f,.038f,.195f));
+                Part("Grip",UnitBox,GunDark,gun,new Vector3(0,-.06f,-.022f),new Vector3(.06f,.135f,.074f));
+                Part("Blade sight",UnitBox,GunDark,gun,new Vector3(0,.075f,.14f),new Vector3(.018f,.014f,.026f));
+            }
+            var tip = Child(gun,"ShotOrigin",new Vector3(0,.045f,.165f));
+            if (imported) CastleBravoWeapons.FitMuzzle(imported, tip, "Pistol_R_Barrel");
+            var trigger = CastleBravoWeapons.Part(gun,"TriggerGrip");
+            BattleDroidDisplay.PoseArm(hand,trigger ? trigger.position : gun.TransformPoint(new Vector3(0,-.06f,-.022f)),gun.forward);
+        }
         BuildDroidLeg(hips, -1);
         BuildDroidLeg(hips,  1);
 
@@ -207,5 +213,3 @@ internal sealed class StreetRobotModels
         return m;
     }
 }
-
-

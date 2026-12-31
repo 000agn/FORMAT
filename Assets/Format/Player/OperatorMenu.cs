@@ -97,6 +97,9 @@ public sealed partial class PlayerClassSelect
         return new Rect(panel.x + 18, panel.y + 59 + index * 44, panel.width - 36, 39);
     }
 
+    private RifleAttachments SelectedAttachments =>
+        (ArmoryChoice(0) == 0 ? grunt : trooper).rifle.Attachments;
+
     private string[] PickerOptions() => appearanceSlot >= ArmoryStart
         ? ArmoryNames[appearanceSlot - ArmoryStart]
         : appearanceSlot == 13 ? BodyOptions : OperatorCustomization.Options[appearanceSlot];
@@ -172,6 +175,15 @@ public sealed partial class PlayerClassSelect
         }
         else if (appearanceSlot >= 0)
         {
+            if (appearanceSlot == ArmoryStart)
+                for (int i = 0; i < RifleAttachments.Labels.Length; i++)
+                    if (PickerOption(3+i).Contains(point))
+                    {
+                        if (gunsmith || SelectedAttachments.Owns(i)) salvage.BuyOrEquip(SelectedAttachments, i);
+                        equipmentPortraits.RefreshSockets(ArmoryChoice(0), SelectedAttachments);
+                        PlayerPrefs.Save();
+                        return false;
+                    }
             if (PickerBack.Contains(point))
                 appearanceSlot = -1;
             else for (int i = 0; i < PickerOptions().Length; i++)
@@ -323,6 +335,17 @@ public sealed partial class PlayerClassSelect
         string category = weapon ? ArmorySlots[appearanceSlot-ArmoryStart] : SlotLabel(appearanceSlot);
         Text(new Rect(panel.x+18,panel.y+13,panel.width-125,30), category.ToUpperInvariant(), menuText, Paper);
         Button(PickerBack, "←  Gear");
+        if (appearanceSlot == ArmoryStart)
+        {
+            Text(PickerOption(2), salvage.FittingNotice ?? (gunsmith ? $"SAFE HOUSE    /    {salvage.Credits} credits    /    One barrel fitting" : "ATTACHMENTS    /    Buy fittings at the Safe House weapons bench"), menuLabel, Soft);
+            for (int i = 0; i < RifleAttachments.Labels.Length; i++)
+            {
+                string state = SelectedAttachments.Owns(i) ? (SelectedAttachments.Has(i) ? "REMOVE" : "EQUIP") :
+                    !gunsmith ? "LOCKED" : (salvage.Credits >= RifleAttachments.Price(i) ? "BUY + FIT " : "NEED ") + RifleAttachments.Price(i) + " cr";
+                Button(PickerOption(3+i), state + "     " + RifleAttachments.Labels[i], SelectedAttachments.Has(i));
+            }
+            GUI.DrawTexture(new Rect(GearPanel.x+18, PickerOption(7).y, GearPanel.width-36, 82), equipmentPortraits[0], ScaleMode.ScaleToFit);
+        }
         string[] options = PickerOptions();
         int current = weapon ? ArmoryChoice(appearanceSlot-ArmoryStart) :
             appearanceSlot == 13 ? BodyChoice : CurrentAppearance.Selection(appearanceSlot);

@@ -25,6 +25,32 @@ public sealed class GruntController : MonoBehaviour
     private Vector3 horizontalVelocity;
     private float verticalVelocity;
     private float pitch;
+    float shake;
+    Material tracer;
+
+    internal void ShotFeedback(Vector3 origin, Vector3 target)
+    {
+        shake = Mathf.Max(shake,.14f);
+        if (!tracer)
+        {
+            tracer = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            tracer.color = new Color(1,.81f,.43f);
+        }
+        var line = new GameObject("Round").AddComponent<LineRenderer>();
+        line.sharedMaterial = tracer;
+        line.startWidth = .003f;
+        line.endWidth = .016f;
+        line.SetPosition(0,origin);
+        line.SetPosition(1,target);
+        Destroy(line.gameObject,.044f);
+    }
+
+    private void LateUpdate()
+    {
+        if (shake <= 0) return;
+        shake = Mathf.MoveTowards(shake,0,Time.deltaTime*2.8f);
+        viewCamera.transform.localRotation = Quaternion.Euler(pitch,0,shake*Mathf.Sin(Time.time*108));
+    }
     private bool discardNextLook;
 
     public bool HasGameplayControl { get; private set; }
@@ -40,15 +66,19 @@ public sealed class GruntController : MonoBehaviour
     {
         if (SelectingClass || Health <= 0 || Time.time - lastRobotHit < .45f)
             return;
+        shake = .54f;
         lastRobotHit = Time.time;
         if (projectile) CombatAudio.Play(CombatAudio.Cue.IncomingImpact, .47f);
         CombatAudio.Play(CombatAudio.Cue.Hurt, .52f);
         Health = Mathf.Max(0, Health - amount);
-        if (Health == 0)
-        {
-            HasGameplayControl = false;
-            SetCursorLocked(false);
-        }
+        if (Health == 0) EndMission();
+    }
+
+    internal void EndMission()
+    {
+        Health = 0;
+        HasGameplayControl = false;
+        SetCursorLocked(false);
     }
 
     public void SetClassSelection(bool open)
@@ -109,6 +139,7 @@ public sealed class GruntController : MonoBehaviour
 
     private void OnDisable()
     {
+        if (tracer) Destroy(tracer);
         HasGameplayControl = false;
         gameplay?.Disable();
         if (Cursor.lockState == CursorLockMode.Locked)

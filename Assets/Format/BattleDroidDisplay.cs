@@ -59,8 +59,10 @@ internal sealed class BattleDroidDisplay
         var rifle = BuildRifle(torso);
         rifle.localPosition = new Vector3(.20f, .30f, .31f);
         rifle.localEulerAngles = new Vector3(6f, -14f, 0f);
-        PoseArm(handR, rifle.TransformPoint(new Vector3(0, -.11f, -.105f)), rifle.forward);
-        PoseArm(handL, rifle.TransformPoint(new Vector3(0, -.115f, .38f)), rifle.forward);
+        var trigger = CastleBravoWeapons.Part(rifle,"TriggerGrip");
+        var support = CastleBravoWeapons.Part(rifle,"SupportGrip");
+        PoseArm(handR, trigger ? trigger.position : rifle.TransformPoint(new Vector3(0, -.11f, -.105f)), rifle.forward);
+        PoseArm(handL, support ? support.position : rifle.TransformPoint(new Vector3(0, -.115f, .38f)), rifle.forward);
 
         return root;
     }
@@ -137,6 +139,13 @@ internal sealed class BattleDroidDisplay
         rifle.localPosition = new Vector3(0.02f, -0.10f, 0.12f);
         rifle.localEulerAngles = new Vector3(8f, 3f, 0f);
 
+        var imported = CastleBravoWeapons.Mount("AR_X",rifle,new Vector3(-.014f,0,-.044f),1.18f);
+        if (imported)
+        {
+            var tip = Child(rifle, "ShotOrigin", new Vector3(0,.01f,.77f));
+            CastleBravoWeapons.FitMuzzle(imported, tip, "AR_X_Barrel");
+            return rifle;
+        }
         Part("Receiver", cube, MatRifleLight, rifle, new Vector3(0, 0.01f, 0.06f), new Vector3(0.11f, 0.15f, 0.56f));
         Part("SidePlate", cube, MatArmorMid, rifle, new Vector3(0, 0.03f, 0.04f), new Vector3(0.125f, 0.09f, 0.34f));
         Part("TopSight", cube, MatRifleDark, rifle, new Vector3(0, 0.108f, 0.02f), new Vector3(0.075f, 0.055f, 0.26f));
@@ -199,6 +208,3 @@ internal sealed class BattleDroidDisplay
         return m;
     }
 }
-
-
-

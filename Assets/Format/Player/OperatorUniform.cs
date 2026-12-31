@@ -74,7 +74,7 @@ internal sealed class OperatorUniform : MonoBehaviour
     private void Walk(float speed)
     {
         gaitPhase += speed * Time.deltaTime * 2.1f;
-        gaitWeight = Mathf.MoveTowards(gaitWeight, Mathf.InverseLerp(.15f,4.8f,speed), Time.deltaTime * 8f);
+        gaitWeight = StoreMotion.BlendWalk(gaitWeight, speed, 4.8f, 8f);
         for (int side = 0; side < 2; side++)
         {
             for (int i = 0; i < 3; i++)
@@ -141,6 +141,7 @@ internal sealed class OperatorUniform : MonoBehaviour
         m.SetTexture("_BaseMap", Texture2D.whiteTexture);
         m.SetColor("_BaseColor", tint);
         m.SetFloat("_Smoothness", shine);
+        m.SetFloat("_Metallic",name == "Armour pads" ? .23f : name == "Coated optics" ? .38f : 0f);
         owned.Add(m);
         return m;
     }
@@ -210,21 +211,26 @@ internal sealed class OperatorUniform : MonoBehaviour
         var leather = rubber;
         block = Loft("Clipped edges",4,new(-.5f,.57f,.57f,0),new(-.34f,.707f,.707f,0),
             new(.36f,.707f,.707f,0),new(.5f,.56f,.56f,0));
-        shell = Loft("Shell",8,new(-.5f,.32f,.31f,0),new(-.22f,.51f,.49f,.1f),
+        shell = Loft("Shell",14,new(-.5f,.32f,.31f,0),new(-.22f,.51f,.49f,.1f),
             new(.22f,.52f,.53f,0),new(.5f,.33f,.32f,0));
         tube = Loft("Barrel",10,new(-.5f,.5f,.5f,0),new(.5f,.5f,.5f,0));
-        cloth = Loft("Tapered folds",8,new(-.5f,.34f,.34f,0),new(-.37f,.46f,.45f,.24f),
+        cloth = Loft("Tapered folds",14,new(-.5f,.34f,.34f,0),new(-.37f,.46f,.45f,.24f),
             new(-.24f,.41f,.42f,-.08f),new(.12f,.5f,.48f,.19f),new(.36f,.52f,.51f,0),new(.5f,.35f,.38f,.2f));
-        dome = Loft("Helmet shell",12,new(-.5f,.49f,.49f,0),new(-.18f,.515f,.515f,0),
+        dome = Loft("Helmet shell",20,new(-.5f,.49f,.49f,0),new(-.18f,.515f,.515f,0),
             new(.16f,.46f,.46f,.17f),new(.4f,.31f,.31f,0),new(.5f,.15f,.16f,.16f));
         plate = Loft("Ballistic plate",8,new(-.5f,.42f,.42f,0),new(-.36f,.51f,.52f,0),
             new(.12f,.54f,.55f,.07f),new(.32f,.5f,.53f,0),new(.5f,.34f,.38f,0));
 
+        var buckle = Dye("Oxidised steel",Tint("565d61"),.48f);
+        buckle.SetFloat("_Metallic",.69f);
         void Bag(Transform root,string name,Vector3 pos,Vector3 size,float yaw=0)
         {
             var bag = Mount(root,name,pos,new(0,yaw,0));
             Part(bag,"Pocket",block,web,default,size);
             Part(bag,"Flap",block,trim,new(0,size.y*.28f,size.z*.45f),new(size.x*1.02f,size.y*.39f,21));
+            for (int side=-1;side<=1;side+=2)
+                Part(bag,"Bound seam",block,trim,new(side*size.x*.42f,-size.y*.09f,size.z*.49f),new(6,size.y*.61f,6));
+            Part(bag,"Snap",tube,buckle,new(0,-size.y*.11f,size.z*.55f+8),new(11,5,11),new(90,0,0));
             Part(bag,"Tab",block,rubber,new(0,0,size.z*.54f),new(21,size.y*.44f,13));
         }
 
@@ -283,6 +289,17 @@ internal sealed class OperatorUniform : MonoBehaviour
         var vest = Mount(torso,"Plate carrier",default);
         Part(vest,"Wrap",plate,trim,default,new(406,358,310));
         Part(vest,"Front armour",plate,web,new(0,26,126),new(heavy?380:324,306,107));
+
+        for (int side=-1; side<=1; side+=2)
+        {
+            Part(vest,"Harness",block,trim,new(side*126,55,149),new(41,188,25),new(0,0,-side*7));
+            Part(vest,"Quick release",block,buckle,new(side*128,82,166),new(50,46,13));
+            Part(vest,"Release tongue",block,rubber,new(side*128,82,175),new(32,26,10));
+            Part(vest,"Team tape",block,accent,new(side*128,48,169),new(37,12,8));
+            Part(vest,"Side plate",plate,hard,new(side*183,-13,15),new(59,194,194));
+            for (int row=0;row<3;row++)
+                Part(vest,"Side webbing",block,trim,new(side*210,-55+row*39,14),new(12,21,135));
+        }
         Part(vest,"Chest panel",block,trim,new(0,92,177),new(191,66,17));
         for(int i=0;i<2;i++)
             Part(vest,"Webbing",block,web,new(0,78+i*27,187),new(173,13,8));
@@ -373,16 +390,16 @@ internal sealed class OperatorUniform : MonoBehaviour
                 Transform part = gait[sideIndex,joint];
                 gaitRest[sideIndex,joint] = new Pose(part.localPosition, part.localRotation);
             }
-            Part(thigh,"Trouser",cloth,legs,new(s*7,-177,0),new(201,496,225));
+            Part(thigh,"Trouser",cloth,legs,new(s*7,-177,0),new(185,471,204));
             Part(thigh,"Thigh strap",tube,trim,new(s*9,-203,0),new(206,33,228));
             Bag(thigh,"Drop pouch",new(s*113,-217,13),new(138,169,83),s*73);
-            Part(shin,"Calf",cloth,legs,new(s*4,-145,0),new(168,427,186));
+            Part(shin,"Calf",cloth,legs,new(s*4,-145,0),new(152,414,170));
             var knee = Mount(shin,"Knee guard",new(0,-19,81));
             Part(knee,"Binding",shell,trim,default,new(169,207,103));
             Part(knee,"Impact shield",plate,hard,new(0,0,37),new(132,164,61));
             Part(boot,"Boot cuff",tube,leather,new(0,36,0),new(161,43,173));
             Part(boot,"Ankle",cloth,leather,new(0,-42,0),new(152,217,177));
-            Part(boot,"Toe",shell,leather,new(0,-126,48),new(160,117,279));
+            Part(boot,"Toe",shell,leather,new(0,-126,48),new(145,107,268));
             Part(boot,"Sole",block,rubber,new(0,-175,48),new(151,39,267));
         }
         Transform Accessory(Transform parent, string name) => Mount(parent, "Accessory " + name, default);
@@ -453,7 +470,7 @@ internal sealed class OperatorUniform : MonoBehaviour
                 module.gameObject.SetActive(false);
             }
         }
-        torso.localScale = Vector3.Scale(torso.localScale, new Vector3(.84f, 1f, .79f));
+        torso.localScale = Vector3.Scale(torso.localScale, new Vector3(heavy ? .99f : .91f, 1f, .82f));
         hips.localScale = Vector3.Scale(hips.localScale, new Vector3(.91f, 1f, .90f));
         // Retain the original skinned assets as a fallback and animation source.
         foreach(var skin in skins) skin.enabled = false;

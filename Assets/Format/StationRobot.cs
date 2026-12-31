@@ -23,10 +23,53 @@ internal sealed class StationRobot : MonoBehaviour
     internal bool Destroyed => health <= 0;
     internal Vector3 Position => transform.position;
 
+    private Light shot;
+    private float flashEnd;
+    private Transform otherMuzzle;
+    private readonly Collider[] neighbours = new Collider[16];
+    private Transform recoiling;
+    private Vector3 rest;
+    private float recoil;
+    private float flashUntil;
+    private Vector3 impulse;
+    private Renderer[] surfaces;
+    private MaterialPropertyBlock flash;
+
+    private void LateUpdate()
+    {
+        if (flashUntil > 0 && Time.time >= flashUntil)
+        {
+            foreach (var part in surfaces) if (part) part.SetPropertyBlock(null);
+            foreach (var part in indicators) if (part) part.SetPropertyBlock(lamp);
+            flashUntil = 0;
+        }
+        if (impulse.sqrMagnitude > .001f && !Destroyed)
+        {
+            hull.Move(impulse * Time.deltaTime);
+            impulse = Vector3.MoveTowards(impulse,Vector3.zero,Time.deltaTime*22);
+        }
+        if (shot && Time.time >= flashEnd) shot.enabled = false;
+        if (!recoiling) return;
+        recoil = Mathf.MoveTowards(recoil,0,Time.deltaTime*.24f);
+        recoiling.localPosition = rest - recoiling.localRotation * Vector3.forward * recoil;
+    }
+
+    internal void ConfigureUpload()
+    {
+        health = 2;
+        hull = gameObject.AddComponent<CharacterController>();
+        hull.radius = .39f;
+        hull.height = .78f;
+        hull.center = Vector3.zero;
+    }
+
     internal void Configure(GameObject visual, bool isFlying, bool isHound, bool isHeavy)
     {
         foreach (Transform joint in visual.GetComponentsInChildren<Transform>())
-            if (joint.name == "ShotOrigin") { muzzle = joint; break; }
+            if (joint.name == "ShotOrigin") {
+                if (!muzzle) muzzle = joint;
+                else otherMuzzle = joint;
+            }
         flying = isFlying;
         hound = isHound;
         heavy = isHeavy;
@@ -105,9 +148,26 @@ internal sealed class StationRobot : MonoBehaviour
             transform.rotation = Quaternion.RotateTowards(transform.rotation,
                 Quaternion.LookRotation(planar), Time.deltaTime * 430f);
         Vector3 velocity = Vector3.ClampMagnitude(planar / Mathf.Max(Time.deltaTime, .001f), Time.time < leapUntil ? 9.5f : speed);
+        // Use nearby hulls to choose a passing side while preserving the route.
+        Vector3 separation = Vector3.zero;
+        int count = Physics.OverlapSphereNonAlloc(hull.bounds.center,1.45f,neighbours);
+        for (int i=0;i<count;i++)
+        {
+            if (!neighbours[i].TryGetComponent<StationRobot>(out var peer) || peer == this || peer.flying != flying) continue;
+            Vector3 away = Position - peer.Position;
+            away.y = 0;
+            float distance = away.magnitude;
+            if (distance >= 1.4f) continue;
+            Vector3 lateral = Vector3.ProjectOnPlane(away,planar.normalized);
+            if (lateral.sqrMagnitude < .001f)
+                lateral = transform.right * (transform.GetSiblingIndex() < peer.transform.GetSiblingIndex() ? 1 : -1);
+            separation += lateral.normalized * (1.4f-distance);
+        }
+        velocity += Vector3.ClampMagnitude(separation * 2.8f, speed*.58f) * Mathf.Clamp01(planar.magnitude);
         if (flying)
         {
-            float heightOffset = locked ? .55f : 0f;
+            float heightOffset = transform.localPosition.z < 6 ? -1.32f : locked ? .55f : 0f;
+            if (destination.y < transform.parent.position.y - 1 && !locked) heightOffset = 0;
             velocity.y = Mathf.Clamp((destination.y + heightOffset - transform.position.y) * 3, -5, 5);
         }
         else
@@ -180,6 +240,22 @@ internal sealed class StationRobot : MonoBehaviour
             nextAttack = Time.time + (flying || (muzzle && !heavy) ? 1.45f : 1.15f);
             if (muzzle)
             {
+                if (otherMuzzle && shotsFired > 0) (muzzle,otherMuzzle) = (otherMuzzle,muzzle);
+                if (!CanReach(playerPosition,player.transform)) return true;
+                recoiling = muzzle.parent;
+                rest = recoiling.localPosition;
+                recoil = .034f;
+                if (!shot)
+                {
+                    shot = new GameObject("Weapon flash").AddComponent<Light>();
+                    shot.range = 2.4f;
+                    shot.color = new Color(1,.52f,.17f);
+                    shot.intensity = 6;
+                }
+                shot.transform.SetParent(muzzle,false);
+                shot.transform.localPosition = Vector3.zero;
+                shot.enabled = true;
+                flashEnd = Time.time + .05f;
                 CombatAudio.At(CombatAudio.Cue.EnemyShot, Position, .72f);
                 CombatAudio.Play(CombatAudio.Cue.EnemyShot, Mathf.Lerp(.38f, .16f, distance / reach));
                 CombatAudio.Play(CombatAudio.Cue.Whiz, .19f);
@@ -226,10 +302,24 @@ internal sealed class StationRobot : MonoBehaviour
         LastPlayerHit = Time.time;
         CombatAudio.Play(CombatAudio.Cue.Hit, .20f);
         health -= damage;
-        if (health > 0) return;
+        LastHitKilled = health <= 0;
+        if (health > 0)
+        {
+            surfaces ??= GetComponentsInChildren<MeshRenderer>();
+            flash ??= new MaterialPropertyBlock();
+            flash.SetColor("_BaseColor",new Color(1,.47f,.16f));
+            flash.SetColor("_EmissionColor",new Color(2,1,.5f));
+            foreach (var part in surfaces) part.SetPropertyBlock(flash);
+            flashUntil = Time.time+.08f;
+            if (!flying && hull.center.y > 0)
+                impulse = Vector3.ProjectOnPlane(Position-impact,Vector3.up).normalized * (heavy ? 1.3f : 2.9f);
+            return;
+        }
+        if (heavy) CombatAudio.At(CombatAudio.Cue.Boom, Position,.46f);
         BreakApart(impact);
     }
 
+    internal static bool LastHitKilled { get; private set; }
     internal static float LastPlayerHit { get; private set; } = float.NegativeInfinity;
 
     private void BreakApart(Vector3 impact)
@@ -265,6 +355,7 @@ internal sealed class StationRobot : MonoBehaviour
                 Vector3 away = chunk.position - impact;
                 chunk.gameObject.AddComponent<RobotDebris>().Velocity =
                     away.normalized * 2.6f + Random.insideUnitSphere * 2.4f + Vector3.up * 2.2f;
+                if (heavy) chunk.GetComponent<RobotDebris>().FreezeUntil = Time.time+.065f;
                 fragments.Add(anchor, chunk);
             }
             var fragment = new GameObject(part.name);
@@ -295,6 +386,7 @@ internal sealed class StationRobot : MonoBehaviour
 internal sealed class RobotDebris : MonoBehaviour
 {
     internal Vector3 Velocity;
+    internal float FreezeUntil;
     internal Mesh BakedMesh;
 
     private void OnDestroy()
@@ -305,6 +397,7 @@ internal sealed class RobotDebris : MonoBehaviour
 
     private void Update()
     {
+        if (Time.time < FreezeUntil) return;
         float delta = Time.deltaTime;
         age += delta;
         Velocity += Physics.gravity * delta;

@@ -55,8 +55,17 @@ internal sealed class LondonLineWaves : MonoBehaviour
     float nextStart;
     int waveSize;
     bool warned;
+    StationDefence defence;
+    internal bool Defeated => defence?.Lost == true;
+    internal bool FinalSweep => defence?.Sweeping == true;
+    internal string Objective => defence?.Status;
+    internal int Countdown => Mathf.CeilToInt(Mathf.Max(0,nextStart-elapsed));
+    readonly List<(Approach route, int stage, Light light)> beacons = new();
+    static readonly string[] EntryNames = {"","FORECOURT","TICKET GATES","PLATFORM"};
+    bool announcing;
     internal bool Incoming => active.Count == 0 && warned && wave < Waves.Length;
     internal string Approaches => wave >= Waves.Length ? "" :
+        defence.Stage > 0 ? EntryNames[defence.Stage] :
         string.Join(" / ", System.Array.ConvertAll(Waves[wave], squad =>
             squad.approach == Approach.West ? "WEST STREET" : squad.approach == Approach.Thurloe ? "THURLOE" : "CROMWELL"));
     internal int Wave => wave;
@@ -67,13 +76,30 @@ internal sealed class LondonLineWaves : MonoBehaviour
 
     internal void Initialize(Mesh cube, System.Action<Object> own)
     {
+        defence = new StationDefence(transform,own);
+        void Beacon(Approach route,float x,float z,int stage = 0,float floor = 0)
+        {
+            var lamp = new GameObject("Drop warning").AddComponent<Light>();
+            lamp.transform.SetParent(transform,false);
+            lamp.transform.localPosition = new Vector3(x,floor+2,z);
+            lamp.range = 11;
+            lamp.color = new Color(1,.14f,.03f);
+            lamp.enabled = false;
+            beacons.Add((route,stage,lamp));
+        }
+        Beacon(Approach.Thurloe,25,-53);
+        Beacon(Approach.West,-60,155);
+        Beacon(Approach.Cromwell,68,78);
+        Beacon(Approach.Cromwell,0,-11.8f,1);
+        Beacon(Approach.Cromwell,0,-32,2,-1.62f);
+        Beacon(Approach.Cromwell,0,-64,3,-8.1f);
         var templates = new GameObject("Wave models").transform;
         templates.SetParent(transform, false);
         templates.gameObject.SetActive(false);
         var robots = new StreetRobotModels(cube, own);
         AddGround(Unit.Hound, robots.BuildDogBot());
-        AddGround(Unit.Skirmisher, InstallStoreRobot(robots.BuildLightBattleDroid(), "Paperman", "CompactCarbine", 1.73f));
-        AddGround(Unit.Assault, InstallStoreRobot(new BattleDroidDisplay(cube, own).Build(), "Catherine", "Rifle_Ref3", 2.03f));
+        AddGround(Unit.Skirmisher, robots.BuildLightBattleDroid());
+        AddGround(Unit.Assault, new BattleDroidDisplay(cube, own).Build());
         RobotComparisonDisplay.Build(transform, templates, own);
         foreach (var type in new[] { Unit.Spore, Unit.Lens, Unit.Sentinel, Unit.Vesper, Unit.Mite })
         {
@@ -92,50 +118,6 @@ internal sealed class LondonLineWaves : MonoBehaviour
         }
     }
 
-    private static GameObject InstallStoreRobot(GameObject previous, string modelName, string weaponName, float height)
-    {
-        GameObject prefab = Resources.Load<GameObject>("LocalStore/Robots/" + modelName);
-        if (!prefab) return previous;
-        GameObject model = Instantiate(prefab);
-        Renderer[] surfaces = model.GetComponentsInChildren<Renderer>();
-        if (surfaces.Length == 0) { Destroy(model); return previous; }
-        var root = new GameObject(previous.name);
-        Bounds body = surfaces[0].bounds;
-        foreach (Renderer surface in surfaces) body.Encapsulate(surface.bounds);
-        float scale = height / Mathf.Max(body.size.y, .01f);
-        model.transform.SetParent(root.transform, false);
-        model.transform.localScale *= scale;
-        model.transform.position -= new Vector3(body.center.x, body.min.y, body.center.z) * scale;
-        foreach (Collider collider in model.GetComponentsInChildren<Collider>()) collider.enabled = false;
-
-        Transform weapon = System.Array.Find(previous.GetComponentsInChildren<Transform>(), joint => joint.name == weaponName);
-        if (weapon)
-        {
-            weapon.SetParent(root.transform, true);
-            weapon.localPosition = new Vector3(.15f, height * .71f, .28f);
-            weapon.localRotation = Quaternion.Euler(3f, -10f, 0);
-            Transform[] bones = model.GetComponentsInChildren<Transform>();
-            SeatArm(".R", new Vector3(0, -.10f, -.10f));
-            SeatArm(".L", new Vector3(0, -.10f, weaponName == "CompactCarbine" ? .23f : .37f));
-
-            void SeatArm(string side, Vector3 grip)
-            {
-                Transform shoulder = System.Array.Find(bones, joint => joint.name == "Arm0" + side);
-                Transform forearm = System.Array.Find(bones, joint => joint.name == "Arm1" + side);
-                Transform hand = System.Array.Find(bones, joint => joint.name == "Hand" + side || joint.name == "Arm2" + side);
-                if (!shoulder || !forearm || !hand) return;
-                Vector3 goal = weapon.TransformPoint(grip);
-                shoulder.rotation = Quaternion.FromToRotation(forearm.position - shoulder.position,
-                    goal - shoulder.position + Vector3.down * .18f) * shoulder.rotation;
-                forearm.rotation = Quaternion.FromToRotation(hand.position - forearm.position,
-                    goal - forearm.position) * forearm.rotation;
-            }
-        }
-        Destroy(previous);
-        Debug.Log("Loaded wave robot model: " + modelName);
-        return root;
-    }
-
     void Start()
     {
         var grunt = GameObject.Find("Grunt");
@@ -151,23 +133,41 @@ internal sealed class LondonLineWaves : MonoBehaviour
             trail.Add(position);
             if (trail.Count > 120) trail.RemoveAt(0);
         }
-        if (wave == 0)
+        if (wave == 0 && !warned)
         {
             var local = transform.InverseTransformPoint(position);
             if (local.y < -.5f || (local.z < 1f && local.z > -43.5f && local.x < 56f)) return;
         }
 
+        bool occupied = false;
+        foreach (Runner runner in active)
+            if (runner.OnPoint(defence)) { occupied = true; break; }
+        defence.Step(occupied,wave==Waves.Length && active.Count==0,player,Time.deltaTime);
+        if (Defeated)
+        {
+            player.EndMission();
+            enabled = false;
+            return;
+        }
         elapsed += Time.deltaTime;
         if (wave == 0 && !warned)
         {
             warned = true;
             nextStart = elapsed + 2.3f;
         }
+        if (Incoming && !announcing) CombatAudio.Play(CombatAudio.Cue.Alert,.35f);
+        announcing = Incoming;
+        foreach (var beacon in beacons)
+        {
+            beacon.light.enabled = Incoming && defence.Stage == beacon.stage &&
+                (beacon.stage != 0 || System.Array.Exists(Waves[wave], squad => squad.approach == beacon.route));
+            if (beacon.light.enabled) beacon.light.intensity = 4 + 19*Mathf.PingPong(elapsed*3,1);
+        }
         if (active.Count == 0 && elapsed >= nextStart)
         {
             if (wave == Waves.Length)
             {
-                enabled = false;
+                if (!FinalSweep) enabled = false;
                 return;
             }
             foreach (var squad in Waves[wave])
@@ -185,7 +185,7 @@ internal sealed class LondonLineWaves : MonoBehaviour
 
         for (int i = active.Count - 1; i >= 0; i--)
         {
-            if (!active[i].Advance(elapsed, player, trail)) continue;
+            if (!active[i].Advance(elapsed, player, trail, defence)) continue;
             active.RemoveAt(i);
             nextStart = elapsed + BetweenWaves;
             if (active.Count == 0)
@@ -197,9 +197,9 @@ internal sealed class LondonLineWaves : MonoBehaviour
     {
         int row = index / 2;
         float side = index % 2 == 0 ? -1 : 1;
-        float lane = side * .68f + Random.Range(-.55f, .55f);
+        float lane = side * (.7f + .12f * (row % 2));
         float x = approach == Approach.West ? -1.25f + lane : 1.25f + lane;
-        float delay = row * RowInterval + Random.Range(.05f, 1.0f);
+        float delay = row * RowInterval + Random.Range(.05f, .36f);
         var path = new List<Vector3>();
         void Road(float u, float v) => path.Add(new Vector3(u, -.12f, v));
 
@@ -234,7 +234,7 @@ internal sealed class LondonLineWaves : MonoBehaviour
         }
         Road(x, 12);
         // Lower the flight path beneath the station canopy.
-        float clearance = (int)type >= (int)Unit.Spore ? -.7f : 0;
+        float clearance = (int)type >= (int)Unit.Spore ? -1.32f : 0;
         path.Add(new Vector3(x, clearance, 5));
         path.Add(new Vector3(x * .55f, clearance, -11.8f));
         path.Add(new Vector3(x, -1.62f + clearance, -18.5f));
@@ -243,6 +243,21 @@ internal sealed class LondonLineWaves : MonoBehaviour
         {
             Debug.LogError($"Missing {type} wave model.");
             return;
+        }
+        float stair = side * (7 + row*.95f);
+        path.Add(new Vector3(x,-1.62f+clearance,-26));
+        path.Add(new Vector3(x,-1.62f+clearance,-32));
+        path.Add(new Vector3(stair,-1.62f+clearance,-38));
+        path.Add(new Vector3(stair,-1.62f+clearance,-41.7f));
+        path.Add(new Vector3(stair,-8.1f+clearance,-55.3f));
+        path.Add(new Vector3(stair,-8.1f+clearance,-57));
+        path.Add(new Vector3(x,-8.1f+clearance,-64));
+        path.Add(new Vector3(x,-8.1f+clearance,-72));
+        if (defence.Stage > 0)
+        {
+            float forwardEntry = defence.Stage == 1 ? -11.8f : defence.Stage == 2 ? -32 : -64;
+            path.RemoveRange(0,path.FindLastIndex(p => Mathf.Approximately(p.z,forwardEntry)));
+            delay += (int)approach * .46f;
         }
         float speed = approach == Approach.West ? 8.2f : 7.4f;
         active.Add(new Runner(transform, model, path.ToArray(), delay, speed * Random.Range(.86f, 1.13f),
@@ -264,6 +279,20 @@ internal sealed class LondonLineWaves : MonoBehaviour
         internal bool Pursuing { get; private set; }
 
         Quaternion[] legRest;
+        float stride, walkWeight;
+
+        void AnimateStride(float distance)
+        {
+            float speedNow = distance / Mathf.Max(.001f, Time.deltaTime);
+            walkWeight = StoreMotion.BlendWalk(walkWeight, speedNow);
+            stride += distance * 4;
+            float swing = Mathf.Sin(stride) * walkWeight * 25;
+            for (int i = 0; i < legs.Length; i++)
+            {
+                bool opposite = i == 1 || i == 2;
+                legs[i].localRotation = legRest[i] * Quaternion.Euler(opposite ? -swing : swing, 0, 0);
+            }
+        }
 
         internal Runner(Transform street, GameObject model, Vector3[] route, float delay, float speed, bool flying, bool hound, bool heavy)
         {
@@ -277,7 +306,9 @@ internal sealed class LondonLineWaves : MonoBehaviour
             this.heavy = heavy;
         }
 
-        internal bool Advance(float time, GruntController player, List<Vector3> trail)
+        internal bool OnPoint(StationDefence defence) => robot && !robot.Destroyed && defence.Holding(robot.Position);
+
+        internal bool Advance(float time, GruntController player, List<Vector3> trail, StationDefence defence)
         {
             if (time < delay) return false;
             if (ReferenceEquals(robot, null))
@@ -303,8 +334,17 @@ internal sealed class LondonLineWaves : MonoBehaviour
             bool direct = (target - robot.Position).sqrMagnitude < 29f * 29f && robot.CanReach(target, player.transform);
             Pursuing = direct;
             robot.SetLock(direct);
-            if (direct && robot.TryAttack(player)) return false;
-            if (direct)
+            if (direct && robot.TryAttack(player))
+            {
+                AnimateStride(0);
+                return false;
+            }
+            if (OnPoint(defence) && (!direct || !hound))
+            {
+                AnimateStride(0);
+                return false;
+            }
+            if (direct && (defence.Stage == 3 || (target - robot.Position).sqrMagnitude < 36))
                 pursuit = target;
             else if (leg < route.Length)
             {
@@ -325,13 +365,9 @@ internal sealed class LondonLineWaves : MonoBehaviour
                     }
                 }
             }
+            Vector3 before = robot.Position;
             robot.MoveTo(pursuit, speed);
-            for (int i = 0; i < legs.Length; i++)
-            {
-                bool opposite = i == 1 || i == 2;
-                float swing = Mathf.Sin(time * speed * 4f) * 25f;
-                legs[i].localRotation = legRest[i] * Quaternion.Euler(opposite ? -swing : swing, 0, 0);
-            }
+            AnimateStride(Vector3.Distance(robot.Position, before));
             return false;
         }
     }

@@ -43,6 +43,14 @@ internal sealed class EquipmentPortraits : IDisposable
 
     public RenderTexture this[int index] => textures[index];
 
+    public void RefreshSockets(int primary, RifleAttachments attachments)
+    {
+        var model = kits[primary].transform.GetChild(0).GetChild(0);
+        if (attachments.ReceiverMesh) model.GetComponent<MeshFilter>().sharedMesh = attachments.ReceiverMesh;
+        for (int i = 0; i < RifleAttachments.Slots.Length; i++)
+            model.Find("Socket " + RifleAttachments.Slots[i]).gameObject.SetActive(attachments.Has(i));
+    }
+
     public void Show(int primary, int utility, int melee)
     {
         stage.SetActive(true);

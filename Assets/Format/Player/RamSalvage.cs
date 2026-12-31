@@ -18,6 +18,27 @@ internal sealed class RamSalvage
     readonly Transform player;
     readonly RaycastHit[] obstacles = new RaycastHit[8];
     int credits;
+    internal bool AtBench { get; private set; }
+    internal int Credits => credits;
+
+    string fittingNotice;
+    float noticeUntil;
+    internal string FittingNotice => Time.unscaledTime < noticeUntil ? fittingNotice : null;
+
+    internal void BuyOrEquip(RifleAttachments kit, int slot)
+    {
+        bool buying = !kit.Owns(slot);
+        if (buying)
+        {
+            if (!AtBench || credits < RifleAttachments.Price(slot)) return;
+            credits -= RifleAttachments.Price(slot);
+            kit.Unlock(slot);
+        }
+        kit.Toggle(slot);
+        string action = buying ? "Purchased and equipped" : kit.Has(slot) ? "Equipped" : "Removed";
+        fittingNotice = $"{action}   ·   {RifleAttachments.Labels[slot].Split('/')[0].Trim()}";
+        noticeUntil = Time.unscaledTime + 1.8f;
+    }
     internal float PickupTime { get; private set; } = float.NegativeInfinity;
     internal int Count { get; private set; }
     internal string Prompt { get; private set; }
@@ -76,6 +97,7 @@ internal sealed class RamSalvage
     internal void Update(GruntRifle rifle, int limit, int ammoSpace)
     {
         Limit = limit;
+        AtBench = false;
         Prompt = null;
         if (interact == null || alternate == null || slots == null) return;
         float nearest = Reach;
@@ -116,7 +138,8 @@ internal sealed class RamSalvage
             }
             string magazine = rifle.ExtendedMagazine ? "Magazine fitted" : $"[E] +10 magazine · {MagazineCost} RAM";
             string reload = rifle.FastReload ? "Quick reload fitted" : $"[F] −25% reload time · {ReloadCost} RAM";
-            Prompt = magazine + "   " + reload;
+            AtBench = true;
+            Prompt = magazine + "   " + reload + "    [B] Customise Weapon";
         }
         else if (Count >= Limit)
             Prompt = "Pack full · Visit the Safe House";
@@ -129,7 +152,7 @@ internal sealed class RamSalvage
             CombatAudio.Play(CombatAudio.Cue.Pickup, .25f);
         }
         else
-            Prompt = "[E] Pick up RAM";
+            Prompt = "[E] Collect RAM";
 
         void Consider(Transform item)
         {

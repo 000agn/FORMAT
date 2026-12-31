@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+[SelectionBase]
 public sealed class GruntRifle : MonoBehaviour
 {
     [SerializeField] private RifleSettings settings;
@@ -112,13 +113,52 @@ public sealed class GruntRifle : MonoBehaviour
         impacts.Play();
     }
 
+    private void OnDestroy() => Attachments?.Release();
+
     private void OnDisable()
     {
         if (muzzleFlash != null)
             muzzleFlash.SetActive(false);
     }
 
-    internal void UseCastleBravoModel(string name)
+    [Header("Optional fitting prefabs · use a socket-relative root")]
+    [SerializeField] GameObject brake, grip, extension, optic;
+    internal bool Aiming => aimWeight > .85f;
+    internal RifleAttachments Attachments { get; private set; }
+
+    internal void PrepareRifle(string id)
+    {
+        UseCastleBravoModel(id);
+        var tip = CastleBravoWeapons.Part(model.transform,"MuzzleSocket");
+        if (tip) muzzleFlash.transform.position = tip.position;
+        var trigger = CastleBravoWeapons.Part(model.transform,"TriggerGrip");
+        var support = CastleBravoWeapons.Part(model.transform,"SupportGrip");
+        if (trigger) triggerContact = transform.InverseTransformPoint(trigger.position);
+        if (support) supportHand = gripContact = transform.InverseTransformPoint(support.position);
+        var marker = CastleBravoWeapons.Part(model.transform, "SightCenter");
+        if (marker) sightContact = transform.InverseTransformPoint(marker.position);
+        else
+        {
+            // Centre the aim line above solid sights. A hollow optic can supply
+            // SightCenter at its optical axis instead of using this clearance.
+            foreach (var part in model.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (part.transform.IsChildOf(muzzleFlash.transform)) continue;
+                var box = part.localBounds;
+                var relative = transform.worldToLocalMatrix * part.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3((i&1)==0 ? box.min.x : box.max.x,
+                        (i&2)==0 ? box.min.y : box.max.y, (i&4)==0 ? box.min.z : box.max.z);
+                    sightContact.y = Mathf.Max(sightContact.y, relative.MultiplyPoint3x4(corner).y + .006f);
+                }
+            }
+        }
+        Attachments = new RifleAttachments(id, model.transform, muzzleFlash.transform, gripContact, sightContact,
+            new[] {brake,grip,extension,optic});
+    }
+
+    private void UseCastleBravoModel(string name)
     {
         Transform visual = CastleBravoWeapons.Mount(name, transform, new Vector3(0, -.018f, -.117f), .84f);
         if (!visual) return;
@@ -233,8 +273,9 @@ public sealed class GruntRifle : MonoBehaviour
         transform.localRotation = restRotation * Quaternion.Euler(29f * sprintPose - 26f * reloadPose - 3f * seatKick,
             -14f * reloadPose, -13f * sprintPose + 34f * reloadPose - 5f * seatKick);
         aim ??= player.FindGameplayAction("Aim");
-        StoreSights.Align(transform, transform.parent, sightContact,
-            equipped && player.HasGameplayControl && !reloading && !player.IsSprinting && aim.IsPressed(), ref aimWeight);
+        bool reflex = Attachments?.Has(3) == true;
+        StoreSights.Align(transform, transform.parent, reflex ? Attachments.Sight : sightContact,
+            equipped && player.HasGameplayControl && !reloading && !player.IsSprinting && aim.IsPressed(), ref aimWeight, reflex ? 18.75f : 15f);
         AnimateMagazine(phase);
     }
 
@@ -284,7 +325,8 @@ public sealed class GruntRifle : MonoBehaviour
         loadedRounds--;
         nextShotAt = now + 60f / settings.roundsPerMinute;
         Transform view = transform.parent;
-        if (Physics.Raycast(view.position, view.forward, out RaycastHit hit, settings.range,
+        float range = settings.range * (Attachments?.Has(2) == true ? 1.1f : 1f);
+        if (Physics.Raycast(view.position, view.forward, out RaycastHit hit, range,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
             var robot = hit.collider.GetComponentInParent<StationRobot>();
@@ -302,8 +344,12 @@ public sealed class GruntRifle : MonoBehaviour
                 impacts.Emit(spark, 1);
             }
         }
-        player.AddPitchKick(settings.pitchKick);
-        modelOffset = Mathf.Min(0.09f, modelOffset + settings.modelKick);
+        Vector3 origin = muzzleFlash.transform.position;
+        if (Attachments?.Has(2) == true) origin += transform.forward*.12f;
+        else if (Attachments?.Has(0) == true) origin += transform.forward*.065f;
+        player.ShotFeedback(origin,hit.collider ? hit.point : view.position+view.forward*range);
+        player.AddPitchKick(settings.pitchKick * (Attachments?.Has(0) == true ? .85f : 1f));
+        modelOffset = Mathf.Min(0.09f, modelOffset + settings.modelKick * (Attachments?.Has(1) == true ? .8f : 1f));
         // Reuse one flash instance for this muzzle.
         muzzleFlash.SetActive(true);
         flashEndsAt = now + FlashSeconds;
