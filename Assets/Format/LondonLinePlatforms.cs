@@ -33,6 +33,7 @@ public sealed partial class LondonLineArt
         texture.SetPixels32(pixels);
         texture.Apply(true, true);
         material.SetTexture("_BaseMap", texture);
+        Weather(material,size,width,height,stagger,name == "Grey paving flags" || name == "Yorkstone");
         return material;
     }
 

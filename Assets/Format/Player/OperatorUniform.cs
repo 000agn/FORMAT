@@ -359,6 +359,13 @@ internal sealed class OperatorUniform : MonoBehaviour
             Part(upper,"Upper sleeve",cloth,jacket,new(s*106,0,0),new(153,335,155),along);
             Part(upper,"Shoulder cap",shell,heavy?hard:web,new(s*66,66,0),heavy?new(201,117,221):new(138,75,161));
             Part(lower,"Cuff",cloth,jacket,new(s*103,0,0),new(127,267,135),along);
+            for (int fold=0; fold<5; fold++)
+            {
+                float radius = 130 - fold*4;
+                Part(lower,"Gathered sleeve",shell,jacket,new(s*(67+fold*28),0,0),
+                    new(radius,42,radius+6),new(fold*9,0,s*(fold%2==0?79:102)));
+            }
+            Part(lower,"Cuff binding",tube,web,new(s*189,0,0),new(134,14,136),along);
             Part(lower,"Elbow pad",plate,hard,new(s*14,14,-65),new(122,144,72),along);
             Part(lower,"Wrist band",tube,glove,new(s*213,0,0),new(138,46,140),along);
             Part(hand,"Palm",shell,glove,new(s*35,0,0),new(85,116,104),along);
@@ -367,7 +374,11 @@ internal sealed class OperatorUniform : MonoBehaviour
             Part(hand,"Thumb",shell,glove,new(s*47,-26,50),new(39,77,41),new(0,0,s*45));
             var grip = Mount(hand, "Closed glove", default);
             Part(grip, "Palm", shell, glove, default, new(76, 80, 70));
-            Part(grip, "Curled fingers", block, glove, new(s*30, 4, 6), new(27, 67, 66));
+            for (int digit=0; digit<4; digit++)
+            {
+                Part(grip,"Curled finger",shell,glove,new(s*30,4,digit*17-20),new(31,67,17));
+                Part(grip,"Knuckle guard",shell,rubber,new(-s*30,14,digit*17-22),new(24,32,16));
+            }
             Part(grip, "Thumb", shell, glove, new(0, 24, -22), new(54, 31, 40));
             grip.gameObject.SetActive(false);
             arms[s < 0 ? 0 : 1] = new RifleArm(s, upper, lower, hand, grip);

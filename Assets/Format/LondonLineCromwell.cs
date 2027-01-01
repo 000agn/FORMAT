@@ -13,7 +13,7 @@ public sealed partial class LondonLineArt
             finish.EnableKeyword("_EMISSION");
             finish.SetColor("_EmissionColor",new Color(.205f,.19f,.17f));
         }
-        sash = Finish(glass,"Sash glazing",new Color32(107,133,150,255),.55f);
+        sash = Finish(glass,"Sash glazing",new Color32(107,133,150,255),.93f);
         slate = Finish(steel,"Mansard slate",new Color32(65,68,76,255),.3f);
         balcony = Finish(iron,"Balcony iron",new Color32(46,49,50,255),.42f);
         foreach (int side in Sides)

@@ -113,7 +113,13 @@ public sealed class GruntRifle : MonoBehaviour
         impacts.Play();
     }
 
-    private void OnDestroy() => Attachments?.Release();
+    readonly System.Collections.Generic.List<UnityEngine.Object> finishes = new();
+
+    private void OnDestroy()
+    {
+        Attachments?.Release();
+        foreach (var item in finishes) Destroy(item);
+    }
 
     private void OnDisable()
     {
@@ -129,6 +135,7 @@ public sealed class GruntRifle : MonoBehaviour
     internal void PrepareRifle(string id)
     {
         UseCastleBravoModel(id);
+        RifleFinish.Apply(model, finishes);
         var tip = CastleBravoWeapons.Part(model.transform,"MuzzleSocket");
         if (tip) muzzleFlash.transform.position = tip.position;
         var trigger = CastleBravoWeapons.Part(model.transform,"TriggerGrip");

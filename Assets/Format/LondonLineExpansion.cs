@@ -489,12 +489,16 @@ public sealed partial class LondonLineArt
         area=district;
         // Each wreck sits across its road, with a continuous debris barrier to
         // the adjacent façades. The beyond-street skyline closes distant views.
+        var soot = Scorch();
         void Crash(float x,float z,int yaw,float span)
         {
             var site = new GameObject("Road closure").transform;
             site.SetParent(district,false);
             site.SetLocalPositionAndRotation(new Vector3(x,0,z), Quaternion.Euler(0,yaw,0));
             area=site;
+            var charred = Finish(iron,"Fire damaged bodywork",new Color32(43,39,36,255),.14f);
+            var canvas = Finish(timber,"Hessian",new Color32(129,118,89,255),.09f);
+            var debris = new System.Random((int)(x*37+z*71));
             var wreck=Instantiate(bus,site,false);
             wreck.SetLocalPositionAndRotation(new Vector3(-1,-.1f,0),Quaternion.Euler(4,12,-5));
             foreach (int side in Sides)
@@ -503,11 +507,28 @@ public sealed partial class LondonLineArt
                 car.SetParent(site,false);
                 car.SetLocalPositionAndRotation(new Vector3(side*6,.18f,1.4f),Quaternion.Euler(12,side*34,-side*9));
                 area=car;
-                Car(0,0,side==1 ? steel : darkSteel);
+                Car(0,0,charred);
+                Box(charred,-.15f,1.16f,0,2.26f,.45f,1.57f);
+                for (int j=0;j<7;j++)
+                    Box(iron,-1.52f+j*.15f,.97f,0,.05f,.05f,1.3f,roll:j*4);
                 Flush("Damaged saloon");
             }
             area=site;
+            Box(soot,0,-.114f,2.4f,8,.004f,5.6f);
+            Box(soot,-1,.61f,-1.27f,4.8f,1.2f,.004f);
             SolidBlock(concrete,0,.56f,-1.7f,span,1.28f,.85f);
+            // Keep bags inside the concrete barricade footprint.
+            for (int row=0;row<2;row++)
+                for (int j=0;j<4-row;j++)
+                    Box(canvas,-1.2f+j*.8f+row*.4f,1.31f+row*.19f,-1.7f,.88f,.26f,.58f,
+                        yaw:j*6-10,model:globe);
+            for (int j=0;j<38;j++)
+            {
+                float chip = .07f+.22f*(float)debris.NextDouble();
+                float u = ((float)debris.NextDouble()-.5f)*span;
+                Box(j%3==0?brickwork:concrete,u,-.12f+chip*.21f,2.5f+(float)debris.NextDouble()*1.6f,
+                    chip,chip*.55f,chip*.78f,12,j*37,9);
+            }
             for (float u=-span/2+.35f;u<span/2;u+=.8f)
                 Box(gold,u,.94f,-1.25f,.34f,.51f,.04f,roll:28);
             var limit=site.gameObject.AddComponent<BoxCollider>();

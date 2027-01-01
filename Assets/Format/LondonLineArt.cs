@@ -14,7 +14,11 @@ public sealed partial class LondonLineArt : MonoBehaviour
     static readonly int[] Sides = { -1, 1 };
 
     T Own<T>(T value) where T : Object { owned.Add(value); return value; }
-    void OnDestroy() { foreach (var item in owned) Destroy(item); }
+    void OnDestroy()
+    {
+        if (previousReflections.HasValue) QualitySettings.realtimeReflectionProbes = previousReflections.Value;
+        foreach (var item in owned) Destroy(item);
+    }
 
     Material Finish(Material source, string title, Color color, float gloss)
     {
@@ -71,6 +75,7 @@ public sealed partial class LondonLineArt : MonoBehaviour
         PlatformMaterials();
         Concourse(hall, desk);
         Exterior(street);
+        Atmosphere(street);
         foreach (Transform t in transform)
             if (t.name.EndsWith("single track vault")) Platform(t, t.name.StartsWith("Platform 1"));
     }
